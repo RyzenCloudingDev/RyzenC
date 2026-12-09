@@ -43,4 +43,5 @@ const List<CloudItem> kGames = [
   CloudItem("World of Warships: Legends", "https://cdn2.steamgriddb.com/grid/a8fb7388c8503a46e82bacf8e1b7d9ee.png", "https://play.xbox.com/stream/C1ZT6N30L1WH/world-of-warships-legends"),
   CloudItem("Wuthering Waves", "https://cdn2.steamgriddb.com/grid/7cee9e13ee29834be975c2164736ad4d.png", "https://play.xbox.com/stream/9P41GS5W1C6L/wuthering-waves"),
   CloudItem("Zenless Zone Zero", "https://cdn2.steamgriddb.com/grid/ec67232d98db337b536a51dfc365f359.jpg", "https://play.xbox.com/stream/9N4X0WFZ2STM/zenless-zone-zero"),
+  CloudItem("GTA V (FivePlay)", "https://v2.fiveplay.lol/branding/fiveplay-logo.png?v=20261129", "https://v2.fiveplay.lol/game.html?mode=sandbox&cfg=1_3-portuguese", isApp: true),
 ];
