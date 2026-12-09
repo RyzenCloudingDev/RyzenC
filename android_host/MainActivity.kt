@@ -174,23 +174,6 @@ class MainActivity : FlutterActivity() {
             } else result.notImplemented()
         }
 
-        // --- navegador com o motor do Firefox (GeckoView): sites que exigem memória isolada ---
-        // Pelo nome da classe, para compilar mesmo com a etapa 04_gecko desligada (aí devolve false).
-        MethodChannel(messenger, "ryzen/gecko").setMethodCallHandler { call, result ->
-            if (call.method == "open") {
-                try {
-                    Class.forName("org.mozilla.geckoview.GeckoRuntime")
-                    val intent = android.content.Intent(this, Class.forName("com.xstreaming.RyzenGeckoActivity"))
-                    intent.putExtra("url", call.argument<String>("url"))
-                    intent.putExtra("desktop", call.argument<Boolean>("desktop") != false)
-                    startActivity(intent)
-                    result.success(true)
-                } catch (t: Throwable) {
-                    result.success(false)
-                }
-            } else result.notImplemented()
-        }
-
         val ch = MethodChannel(messenger, "ryzengx/pointer")
         channel = ch
         ch.setMethodCallHandler { call, result ->
