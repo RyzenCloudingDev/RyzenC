@@ -43,7 +43,21 @@ class LibraryTab extends StatelessWidget {
           },
         ),
       ),
-      const SizedBox(height: 8),
+      // total de jogos do catálogo do xCloud (arraste a grade para baixo para atualizar)
+      Padding(
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+        child: Row(children: [
+          Text('${list.length} jogos',
+              style: const TextStyle(color: kInkSoft, fontSize: 12.5, fontWeight: FontWeight.w600)),
+          const Spacer(),
+          if (state.catalogLoading) ...[
+            SizedBox(width: 12, height: 12, child: CircularProgressIndicator(strokeWidth: 2, color: a)),
+            const SizedBox(width: 8),
+            const Text('Atualizando catálogo…', style: TextStyle(color: kInkSoft, fontSize: 12.5)),
+          ],
+        ]),
+      ),
+      const SizedBox(height: 4),
       Expanded(
         child: list.isEmpty
             ? Center(
@@ -52,7 +66,11 @@ class LibraryTab extends StatelessWidget {
                   style: const TextStyle(color: kInkSoft, fontSize: 15),
                 ),
               )
-            : GridView.builder(
+            : RefreshIndicator(
+                color: a,
+                onRefresh: () => state.refreshCatalog(force: true),
+                child: GridView.builder(
+                physics: const AlwaysScrollableScrollPhysics(),
                 padding: const EdgeInsets.fromLTRB(16, 6, 16, 12),
                 gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                   crossAxisCount: 3,
@@ -67,6 +85,7 @@ class LibraryTab extends StatelessWidget {
                   onTap: () => showDetails(context, state, list[i]),
                   onLongPress: () => state.toggleFav(list[i]),
                 ),
+              ),
               ),
       ),
     ]);
