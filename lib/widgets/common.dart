@@ -138,50 +138,17 @@ class GlassBackground extends StatelessWidget {
 }
 
 /// Marca: um "X" formado por duas barras cruzadas (ouro e bronze claro).
+/// Logo do app: o "R" dourado (o mesmo do ícone).
 class RyzenLogo extends StatelessWidget {
   final double size;
   const RyzenLogo({super.key, this.size = 52});
   @override
-  Widget build(BuildContext context) =>
-      CustomPaint(size: Size(size, size), painter: _LogoPainter());
-}
-
-class _LogoPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size s) {
-    final w = s.width;
-    final h = s.height;
-    final rect = Rect.fromLTWH(0, 0, w, h);
-    final gold = Paint()
-      ..shader = const LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: [kGoldLight, kGoldDark],
-      ).createShader(rect)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = w * 0.25
-      ..strokeCap = StrokeCap.round;
-    canvas.drawLine(Offset(w * 0.15, h * 0.12), Offset(w * 0.85, h * 0.88), gold);
-    final edge = Paint()
-      ..color = kBgMid
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = w * 0.33
-      ..strokeCap = StrokeCap.round;
-    final cream = Paint()
-      ..shader = const LinearGradient(
-        begin: Alignment.topRight,
-        end: Alignment.bottomLeft,
-        colors: [Color(0xfff3e6c8), kGold],
-      ).createShader(rect)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = w * 0.22
-      ..strokeCap = StrokeCap.round;
-    canvas.drawLine(Offset(w * 0.85, h * 0.12), Offset(w * 0.15, h * 0.88), edge);
-    canvas.drawLine(Offset(w * 0.85, h * 0.12), Offset(w * 0.15, h * 0.88), cream);
-  }
-
-  @override
-  bool shouldRepaint(_LogoPainter old) => false;
+  Widget build(BuildContext context) => Image.asset(
+        'assets/img/logo.png',
+        width: size,
+        height: size,
+        filterQuality: FilterQuality.medium,
+      );
 }
 
 /// Capa do jogo; sem imagem (ou se falhar) mostra um cartão com o título.
