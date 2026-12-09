@@ -1,5 +1,5 @@
-// Gerado a partir de cloudlibrary.js do tema Neon Rosa.
-// Para adicionar jogos, copie uma linha e troque título, capa e link.
+// Jogos fixos (capas escolhidas à mão). O resto do catálogo do xCloud é baixado ao abrir o app
+// (lib/data/catalog.dart); quando o jogo está nas duas listas, fica a capa daqui.
 import '../models.dart';
 
 const List<CloudItem> kGames = [
@@ -43,11 +43,4 @@ const List<CloudItem> kGames = [
   CloudItem("World of Warships: Legends", "https://cdn2.steamgriddb.com/grid/a8fb7388c8503a46e82bacf8e1b7d9ee.png", "https://play.xbox.com/stream/C1ZT6N30L1WH/world-of-warships-legends"),
   CloudItem("Wuthering Waves", "https://cdn2.steamgriddb.com/grid/7cee9e13ee29834be975c2164736ad4d.png", "https://play.xbox.com/stream/9P41GS5W1C6L/wuthering-waves"),
   CloudItem("Zenless Zone Zero", "https://cdn2.steamgriddb.com/grid/ec67232d98db337b536a51dfc365f359.jpg", "https://play.xbox.com/stream/9N4X0WFZ2STM/zenless-zone-zero"),
-];
-
-const List<CloudItem> kApps = [
-  CloudItem("Ryzen Cloud Gaming", "", "https://www.xbox.com/play", isApp: true),
-  CloudItem("GeForce NOW", "", "https://play.geforcenow.com", isApp: true),
-  CloudItem("Amazon Luna", "", "https://luna.amazon.com", isApp: true),
-  CloudItem("Steam (navegador)", "", "https://store.steampowered.com", isApp: true),
 ];
