@@ -23,5 +23,6 @@ flutter:
     iosBundleIdentifier: com.ryzen.ryzengx
   assets:
     - assets/js/ryzen_stream.js
+    - assets/js/ryzen_pcweb.js
     - assets/img/hero.jpg
     - assets/img/logo.png
