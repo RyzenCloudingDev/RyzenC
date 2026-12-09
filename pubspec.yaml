@@ -24,3 +24,4 @@ flutter:
   assets:
     - assets/js/ryzen_stream.js
     - assets/img/hero.jpg
+    - assets/img/logo.png
