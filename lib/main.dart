@@ -21,6 +21,7 @@ Future<void> main() async {
   ));
   final state = AppState();
   await state.load();
+  state.refreshCatalog(); // baixa o catálogo do xCloud em segundo plano
   runApp(RyzenApp(state: state));
 }
 

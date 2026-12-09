@@ -2,10 +2,13 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'data/catalog.dart';
 import 'data/games.dart';
+import 'engine/engine.dart';
+import 'engine/engine_titles.dart';
 import 'models.dart';
 
-const kChips = ['Todos', 'Favoritos', 'Nuvem', 'Apps'];
+const kChips = ['Todos', 'Favoritos'];
 
 int _cl(int v, int max) => v < 0 ? 0 : (v > max ? max : v);
 
@@ -40,7 +43,9 @@ class AppState extends ChangeNotifier {
 
   Set<String> favs = {};
   Map<String, int> played = {};
-  final List<CloudItem> all = [...kGames, ...kApps];
+  /// Biblioteca: jogos fixos + catálogo do xCloud (baixado ao abrir; ver refreshCatalog).
+  List<CloudItem> all = [...kGames];
+  bool catalogLoading = false;
 
   /// Jogo mostrado em "Destaque da Semana" (Fortnite; se sumir da lista, o primeiro).
   CloudItem get highlight =>
@@ -75,7 +80,12 @@ class AppState extends ChangeNotifier {
     fsr = _p.getBool('fsr') ?? true;
     sharp = _cl(_p.getInt('sharp') ?? 2, 3);
     stretch = _p.getBool('stretch') ?? false;
-    favs = (_p.getStringList('favs') ?? <String>[]).toSet();
+    // favoritos antigos guardavam "link|título": passam a usar o productId do jogo
+    favs = {
+      for (final f in _p.getStringList('favs') ?? <String>[])
+        CloudItem('', '', f.split('|').first).productId ?? f
+    };
+    _setCatalog(Catalog.decode(_p.getString('catalog_v1')));
     final raw = _p.getString('played');
     if (raw != null) {
       try {
@@ -106,11 +116,68 @@ class AppState extends ChangeNotifier {
   List<CloudItem> get library {
     Iterable<CloudItem> l = all;
     if (chip == 1) l = l.where(isFav);
-    if (chip == 2) l = l.where((g) => !g.isApp);
-    if (chip == 3) l = l.where((g) => g.isApp);
     final q = query.trim().toLowerCase();
     if (q.isNotEmpty) l = l.where((g) => g.title.toLowerCase().contains(q));
     return l.toList();
+  }
+
+  // Junta os jogos fixos com o catálogo (sem repetir; a capa fixa vence) e ordena por nome.
+  void _setCatalog(List<CloudItem> cat) {
+    final byPid = <String, CloudItem>{};
+    for (final g in cat) {
+      final p = g.productId;
+      if (p != null) byPid[p] = g;
+    }
+    for (final g in kGames) {
+      final p = g.productId;
+      if (p == null) continue;
+      final c = byPid[p];
+      byPid[p] = c == null ? g : CloudItem(c.title, g.cover.isNotEmpty ? g.cover : c.cover, c.url);
+    }
+    final list = [
+      ...byPid.values,
+      ...kGames.where((g) => g.productId == null),
+    ]..sort((a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()));
+    all = list;
+  }
+
+  /// Baixa o catálogo de jogos do xCloud (no máximo a cada 12 h, ou sempre com force).
+  Future<void> refreshCatalog({bool force = false}) async {
+    if (catalogLoading) return;
+    final last = _p.getInt('catalog_ts') ?? 0;
+    final fresh = DateTime.now().millisecondsSinceEpoch - last < const Duration(hours: 12).inMilliseconds;
+    if (!force && fresh && all.length > kGames.length) return;
+    catalogLoading = true;
+    notifyListeners();
+    try {
+      final ids = <String>{};
+      try {
+        ids.addAll(await Catalog.ids());
+      } catch (_) {}
+      // modo PC com login: soma os jogos que a conta enxerga no xCloud
+      if (gameMode == 0 && loggedIn) {
+        try {
+          if (await Engine.initSession().timeout(const Duration(seconds: 30))) {
+            ids.addAll((await EngineTitles.all()).keys);
+          }
+        } catch (_) {}
+      }
+      for (final g in kGames) {
+        final p = g.productId;
+        if (p != null) ids.add(p);
+      }
+      final cat = await Catalog.products(ids);
+      if (cat.isNotEmpty) {
+        _setCatalog(cat);
+        await _p.setString('catalog_v1', Catalog.encode(cat));
+        await _p.setInt('catalog_ts', DateTime.now().millisecondsSinceEpoch);
+      }
+    } catch (_) {
+      // sem internet ou catálogo fora do ar: fica a lista que já havia
+    } finally {
+      catalogLoading = false;
+      notifyListeners();
+    }
   }
 
   void toggleFav(CloudItem g) {
