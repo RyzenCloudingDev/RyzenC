@@ -53,6 +53,13 @@ class _CloudPlayerState extends State<CloudPlayer> {
 
   AppState get _s => widget.state;
 
+  // Site comum (fora do xbox.com), como o FivePlay: abre com navegador de PC (UA do Windows + ryzen_pcweb.js).
+  bool get _isWeb {
+    if (!widget.item.isApp) return false;
+    final h = (WebUri(widget.item.url).host).toLowerCase();
+    return !(h == 'xbox.com' || h.endsWith('.xbox.com'));
+  }
+
   @override
   void initState() {
     super.initState();
@@ -136,6 +143,12 @@ return JSON.stringify({ok:ok,q:q,e:e,h:location.hostname});})()""";
   }
 
   Future<void> _loadScript() async {
+    if (_isWeb) {
+      final w = await rootBundle.loadString('assets/js/ryzen_pcweb.js');
+      if (!mounted) return;
+      setState(() => _script = w);
+      return;
+    }
     final js = await rootBundle.loadString('assets/js/ryzen_stream.js');
     if (!mounted) return;
     setState(() => _script = 'window.__RYZEN_CFG=${jsonEncode(_s.streamCfg)};\n$js');
@@ -186,6 +199,17 @@ return JSON.stringify({ok:ok,q:q,e:e,h:location.hostname});})()""";
   List<_MenuItem> _items() {
     final s = _s;
     const sharpNames = ['sem nitidez', 'leve', 'média', 'forte'];
+    if (_isWeb) {
+      // site comum: sem opções do stream (FSR, mouse do xCloud, etc.)
+      return [
+        _MenuItem(Icons.play_arrow_rounded, 'Continuar', () => _setMenu(false), primary: true),
+        _MenuItem(Icons.refresh, 'Recarregar a página', () {
+          _setMenu(false);
+          _web?.reload();
+        }),
+        _MenuItem(Icons.exit_to_app, 'Sair e voltar', () => Navigator.of(context).pop()),
+      ];
+    }
     return [
       _MenuItem(Icons.play_arrow_rounded, 'Continuar', () => _setMenu(false), primary: true),
       _MenuItem(Icons.fit_screen, 'Esticar tela: ${s.stretch ? 'Ligado' : 'Desligado'}',
