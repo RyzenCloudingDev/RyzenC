@@ -1,0 +1,239 @@
+name: Build APK
+
+# O app Ryzen (Flutter) vira uma biblioteca (AAR) e roda dentro do XStreaming, que traz o motor
+# de streaming usado no modo PC. Os outros modos continuam pelo site do Xbox (WebView).
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      # Este repositório: app Flutter na raiz + host/ (lado XStreaming) + android_host/ (MainActivity)
+      - name: Liberar espaço em disco (o build do Android enche o runner)
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/share/powershell /usr/share/swift /opt/ghc /usr/local/.ghcup /usr/local/share/boost /opt/az /usr/share/miniconda || true
+          sudo rm -rf /opt/hostedtoolcache/CodeQL /opt/hostedtoolcache/go /opt/hostedtoolcache/PyPy /opt/hostedtoolcache/Ruby || true
+          sudo docker image prune --all --force || true
+          df -h /
+
+      - uses: actions/checkout@v5
+
+      - uses: actions/checkout@v5
+        with:
+          repository: Geocld/XStreaming
+          ref: 7fc4e41b5c3e6d08f4bb032820d461c6699e6adc
+          path: xs
+
+      # Cache do Gradle e do Cargo: acelera do 2º build em diante
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('xs/android/**/*.gradle*', 'xs/android/gradle/wrapper/gradle-wrapper.properties', 'xs/package.json') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+          key: cargo-${{ runner.os }}-${{ hashFiles('xs/**/Cargo.lock') }}
+          restore-keys: |
+            cargo-${{ runner.os }}-
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      # ---------- Ryzen vira biblioteca (AAR) ----------
+      - name: Compilar o AAR do Ryzen
+        run: |
+          flutter pub get
+          # o plugin do WebView usa um proguard antigo que o Gradle novo recusa
+          for f in "$HOME"/.pub-cache/hosted/pub.dev/flutter_inappwebview_android-*/android/build.gradle; do
+            sed -i "s/proguard-android\.txt/proguard-android-optimize.txt/g" "$f"
+          done
+          flutter build aar --no-debug --no-profile --target-platform android-arm,android-arm64 --build-number=1.0
+
+      # ---------- XStreaming + motor + Ryzen ----------
+      - name: Aplicar o lado XStreaming (host/)
+        working-directory: xs
+        run: |
+          RYZEN_APP="$GITHUB_WORKSPACE" \
+          RYZEN_REPO="$GITHUB_WORKSPACE/build/host/outputs/repo" \
+          python3 "$GITHUB_WORKSPACE/host/apply_host.py"
+
+      - name: Yarn
+        working-directory: xs
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          package_file = Path("package.json")
+          package = json.loads(package_file.read_text())
+          dependencies = package.setdefault("dependencies", {})
+          if "react-native-gesture-handler" not in dependencies:
+              raise SystemExit("react-native-gesture-handler não encontrado em package.json")
+          dependencies["react-native-gesture-handler"] = "2.14.1"
+          package_file.write_text(json.dumps(package, indent=2) + "\n")
+          print("Versão fixada para o build: react-native-gesture-handler 2.14.1")
+          PY
+          corepack enable
+          yarn install --no-immutable --mode=skip-build
+
+      - name: Patches do XStreaming
+        working-directory: xs
+        run: |
+          rm -f patches/react-native-paper+5.12.5.patch
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          plugin = Path("node_modules/@react-native/gradle-plugin/build.gradle.kts")
+          text = plugin.read_text()
+          pattern = r'((?:id\(["\']org\.jetbrains\.kotlin\.jvm["\']\)|kotlin\(["\']jvm["\']\))\s+version\s+["\'])[^"\']+(["\'])'
+          updated, count = re.subn(pattern, r'\g<1>1.9.24\2', text, count=1)
+          if count != 1:
+              raise SystemExit(f"Não foi possível atualizar Kotlin no plugin RN: {plugin}")
+          plugin.write_text(updated)
+          print("Kotlin do plugin Gradle do React Native: 1.9.24")
+
+          # Gradle 8.8+ moveu serviceOf; o plugin do RN 0.72 ainda usa o import antigo.
+          text = plugin.read_text()
+          text, n = re.subn(
+              r"import org\.gradle\.configurationcache\.extensions\.serviceOf",
+              "import org.gradle.kotlin.dsl.support.serviceOf",
+              text,
+          )
+          if n != 1:
+              raise SystemExit("import serviceOf não encontrado no plugin RN")
+          plugin.write_text(text)
+          print("serviceOf: import atualizado para Gradle 8.14")
+
+          # Compatibiliza bibliotecas Android antigas com as exigências do AGP 8.
+          for gradle in Path("node_modules").glob("**/android/build.gradle"):
+              gradle_text = gradle.read_text()
+              android = re.search(r"\bandroid\s*\{", gradle_text)
+              if not android:
+                  continue
+              additions = []
+              if not re.search(r"\bnamespace\s*(?:=\s*)?['\"]", gradle_text):
+                  manifest = gradle.parent / "src/main/AndroidManifest.xml"
+                  manifest_text = manifest.read_text() if manifest.exists() else ""
+                  package = re.search(r"\bpackage\s*=\s*['\"]([^'\"]+)['\"]", manifest_text)
+                  if package:
+                      additions.append(f'namespace "{package.group(1)}"')
+                      print(f"Namespace aplicado em {gradle.parent}: {package.group(1)}")
+              if "buildConfigField" in gradle_text and not re.search(r"\bbuildConfig\s*(?:=\s*)?true\b", gradle_text):
+                  additions.append("buildFeatures { buildConfig true }")
+                  print(f"BuildConfig habilitado em {gradle.parent}")
+              if additions:
+                  pos = android.end()
+                  gradle_text = gradle_text[:pos] + "\n    " + "\n    ".join(additions) + gradle_text[pos:]
+                  gradle.write_text(gradle_text)
+
+          # Kotlin 2.4 (K2) não faz smart cast de a/b (GestureHandler<*>?) no comparator
+          # do GestureHandlerOrchestrator.kt (gesture-handler 2.14.1): checa null antes.
+          orch = Path("node_modules/react-native-gesture-handler/android/src/main/java/com/swmansion/gesturehandler/core/GestureHandlerOrchestrator.kt")
+          orch_text = orch.read_text()
+          orch_pattern = r"(Comparator<GestureHandler<\*>\?>\s*\{\s*a,\s*b\s*->[^\n]*\n)"
+          orch_new, orch_count = re.subn(
+              orch_pattern,
+              lambda m: m.group(1) + "      if (a == null || b == null) return@Comparator 0\n",
+              orch_text,
+              count=1,
+          )
+          if orch_count != 1:
+              raise SystemExit("Comparator do GestureHandlerOrchestrator.kt não encontrado")
+          orch.write_text(orch_new)
+          print("gesture-handler: null-check no handlersComparator")
+          PY
+          yarn patch-package
+
+      - name: Rust (alvos Android)
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          rustup target add aarch64-linux-android armv7-linux-androideabi
+
+      - name: NDK 23 e CMake
+        run: |
+          SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          for i in 1 2 3; do
+            yes | "$SDKM" --install "ndk;23.1.7779620" "cmake;3.22.1" && break
+            sleep 10
+          done
+
+      - name: Espaço livre antes do Gradle
+        run: df -h /
+
+      - name: Swap de 8 GB (evita o runner ser morto por falta de RAM)
+        run: |
+          free -h
+          sudo swapoff -a || true
+          sudo fallocate -l 8G /mnt/ryzen.swap || sudo dd if=/dev/zero of=/mnt/ryzen.swap bs=1M count=8192
+          sudo chmod 600 /mnt/ryzen.swap
+          sudo mkswap /mnt/ryzen.swap
+          sudo swapon /mnt/ryzen.swap
+          free -h
+
+      - name: Aumentar memória do Gradle
+        working-directory: xs/android
+        run: |
+          sed -i '/^org.gradle.jvmargs=/d;/^org.gradle.parallel=/d;/^org.gradle.workers.max=/d;/^kotlin.daemon.jvmargs=/d;/^kotlin.compiler.execution.strategy=/d' gradle.properties
+          {
+            echo ''
+            echo 'org.gradle.jvmargs=-Xmx3g -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8'
+            echo 'org.gradle.parallel=false'
+            echo 'org.gradle.workers.max=2'
+            echo 'kotlin.compiler.execution.strategy=in-process'
+          } >> gradle.properties
+          grep -E '^(org.gradle|kotlin)' gradle.properties
+
+      - name: Chave de assinatura de teste
+        working-directory: xs/android/app
+        run: |
+          keytool -genkey -v -keystore xstreaming-release-key.keystore -storepass 920712 \
+            -alias xstreaming-key -keypass 920712 -keyalg RSA -keysize 2048 -validity 10000 \
+            -dname "CN=Ryzen Test,O=Ryzen,C=BR"
+
+      - name: Conferir ABIs e minSdk (diagnóstico)
+        working-directory: xs/android
+        run: |
+          grep -rnE "minSdkVersion|reactNativeArchitectures|abiFilters" build.gradle app/build.gradle gradle.properties || true
+
+      - name: Compilar (release, JS embutido)
+        working-directory: xs/android
+        run: ./gradlew assembleDevRelease -PreactNativeArchitectures=armeabi-v7a,arm64-v8a --no-daemon --max-workers=2 --stacktrace
+
+      # Publica o APK numa Release (não usa a cota de artefatos)
+      - name: Publicar APK na Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: Ryzen build ${{ github.run_number }}
+          files: xs/android/app/build/outputs/apk/dev/release/*.apk
+
+      # Artefato é opcional: se a cota estiver cheia, não derruba o job
+      - uses: actions/upload-artifact@v4
+        continue-on-error: true
+        with:
+          name: Ryzen-apk
+          path: xs/android/app/build/outputs/apk/dev/release/*.apk
+          retention-days: 1

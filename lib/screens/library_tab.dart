@@ -1,0 +1,74 @@
+import 'package:flutter/material.dart';
+import '../state.dart';
+import '../widgets/common.dart';
+import 'details.dart';
+
+class LibraryTab extends StatelessWidget {
+  final AppState state;
+  const LibraryTab({super.key, required this.state});
+
+  @override
+  Widget build(BuildContext context) {
+    final a = accentOf(context);
+    final list = state.library;
+    return Column(children: [
+      SizedBox(
+        height: 46,
+        child: ListView.separated(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          itemCount: kChips.length,
+          separatorBuilder: (_, __) => const SizedBox(width: 10),
+          itemBuilder: (_, i) {
+            final on = state.chip == i;
+            return GestureDetector(
+              onTap: () => state.setChip(i),
+              child: Container(
+                alignment: Alignment.center,
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                decoration: BoxDecoration(
+                  gradient: on
+                      ? accentGradient(a)
+                      : const LinearGradient(colors: [Color(0xcc2b2118), Color(0x99211911)]),
+                  borderRadius: BorderRadius.circular(23),
+                  border: Border.all(color: kGold.withAlpha(on ? 200 : 90)),
+                  boxShadow: const [BoxShadow(color: Color(0x44000000), blurRadius: 10, offset: Offset(0, 4))],
+                ),
+                child: Text(kChips[i],
+                    style: TextStyle(
+                        color: on ? kOnGold : kInk,
+                        fontWeight: FontWeight.w800)),
+              ),
+            );
+          },
+        ),
+      ),
+      const SizedBox(height: 8),
+      Expanded(
+        child: list.isEmpty
+            ? Center(
+                child: Text(
+                  state.chip == 1 ? 'Nenhum favorito ainda.' : 'Nada encontrado.',
+                  style: const TextStyle(color: kInkSoft, fontSize: 15),
+                ),
+              )
+            : GridView.builder(
+                padding: const EdgeInsets.fromLTRB(16, 6, 16, 12),
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 3,
+                  mainAxisSpacing: 12,
+                  crossAxisSpacing: 12,
+                  childAspectRatio: 2 / 3,
+                ),
+                itemCount: list.length,
+                itemBuilder: (_, i) => GameCard(
+                  item: list[i],
+                  fav: state.isFav(list[i]),
+                  onTap: () => showDetails(context, state, list[i]),
+                  onLongPress: () => state.toggleFav(list[i]),
+                ),
+              ),
+      ),
+    ]);
+  }
+}

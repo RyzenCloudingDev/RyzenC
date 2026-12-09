@@ -1,0 +1,26 @@
+name: ryzengx
+description: "Ryzen - launcher de jogos e apps da nuvem (tema Alice: sépia e ouro)"
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.3.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_inappwebview: ^6.1.5
+  shared_preferences: ^2.3.2
+  wakelock_plus: ^1.2.8
+
+flutter:
+  uses-material-design: true
+  # Módulo: o app vira uma biblioteca (AAR) que roda dentro do app hospedeiro com o motor do
+  # XStreaming (pasta host/). O APK é montado pelo .github/workflows/build.yml.
+  module:
+    androidX: true
+    androidPackage: com.ryzen.ryzengx
+    iosBundleIdentifier: com.ryzen.ryzengx
+  assets:
+    - assets/js/ryzen_stream.js
+    - assets/img/hero.jpg

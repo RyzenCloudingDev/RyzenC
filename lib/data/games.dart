@@ -1,0 +1,53 @@
+// Gerado a partir de cloudlibrary.js do tema Neon Rosa.
+// Para adicionar jogos, copie uma linha e troque título, capa e link.
+import '../models.dart';
+
+const List<CloudItem> kGames = [
+  CloudItem("007 First Light", "https://cdn2.steamgriddb.com/grid/9cd0f2a7c17876d6721916f09bce496c.png", "https://play.xbox.com/stream/9PN198B459VB/007-first-light"),
+  CloudItem("Asphalt Legends", "https://cdn2.steamgriddb.com/grid/9030f4d08302ac090873dbb9625369c4.jpg", "https://play.xbox.com/stream/9NZQPT0MWTD0/asphalt-legends"),
+  CloudItem("Bleach: Brave Souls", "https://cdn2.steamgriddb.com/grid/acfb55b55a58e224cc8bb4aa0e0a36cf.png", "https://play.xbox.com/stream/9NNRNX65NKNB/bleach-brave-souls-anime-game"),
+  CloudItem("Call of Duty: Modern Warfare II", "https://cdn2.steamgriddb.com/grid/5cef43602bc7486da26ba5fbf4483f43.png", "https://play.xbox.com/stream/9N872NBW5XG5/call-of-duty-modern-warfare-ii"),
+  CloudItem("Call of Duty: Warzone", "https://cdn2.steamgriddb.com/grid/da64a736b47e9b601309a3a86f013db0.png", "https://play.xbox.com/stream/9NNFG8BQRCXL/call-of-duty-warzone"),
+  CloudItem("Crackdown", "https://cdn2.steamgriddb.com/grid/0d866018f63b5c0f9b822175e2c5d72c.png", "https://play.xbox.com/stream/C3VNJHHD7MM4/crackdown"),
+  CloudItem("DC Universe Online", "https://cdn2.steamgriddb.com/grid/8d13b962933c461a03cd35de9d685ca2.png", "https://play.xbox.com/stream/9PPBQVV15N4P/dc-universe-online-for-xbox-series-xs"),
+  CloudItem("Delta Force", "https://cdn2.steamgriddb.com/grid/32dc53f0bf0d323f9d83c9117211537e.png", "https://play.xbox.com/stream/9NRMZXGKP4NM/delta-force"),
+  CloudItem("Disney Speedstorm", "https://cdn2.steamgriddb.com/grid/e90a259d24f0277f8c0264f3b9ecb609.png", "https://play.xbox.com/stream/9PMR3T9NSF8W/disney-speedstorm"),
+  CloudItem("Enlisted", "https://cdn2.steamgriddb.com/grid/90bcaa2b87e473e2779dc59f373ce965.jpg", "https://play.xbox.com/stream/9NHKL695M9F2/enlisted"),
+  CloudItem("Final Fantasy XIV", "https://cdn2.steamgriddb.com/grid/0f0daf20cf5762ce062c08441286d72d.png", "https://play.xbox.com/stream/9NGN7D8GJN02/final-fantasy-xiv-online-free-trial"),
+  CloudItem("Fortnite", "https://cdn2.steamgriddb.com/grid/e9fb9de8a48aecc16094108c8f99ec3f.png", "https://play.xbox.com/stream/BT5P2X999VH2/fortnite"),
+  CloudItem("Genshin Impact", "https://cdn2.steamgriddb.com/grid/128c4e5468edba9fb15b643d4c71dca2.png", "https://play.xbox.com/stream/9N7TFFRRZCC9/genshin-impact"),
+  CloudItem("GOALS", "https://cdn2.steamgriddb.com/grid/baf8abb9e51ea2bcc7415853122bb409.png", "https://www.xbox.com/play"),
+  CloudItem("Halo Infinite", "https://cdn2.steamgriddb.com/grid/5e6f4ecb84c2cef4254267d8479a3fb4.png", "https://play.xbox.com/stream/9PP5G1F0C2B6/halo-infinite"),
+  CloudItem("Killer Instinct", "https://cdn2.steamgriddb.com/grid/8617e5b11a7b27234df8332132f72268.png", "https://play.xbox.com/stream/BP4S3XLJG78M/killer-instinct"),
+  CloudItem("Life is Strange", "https://cdn2.steamgriddb.com/grid/6de3745af2adcec82a5a13207fd2b0fb.png", "https://play.xbox.com/stream/BP5HKF86C1NJ/life-is-strange"),
+  CloudItem("Life is Strange 2", "https://cdn2.steamgriddb.com/grid/bfdbc30f191c77257fc190c480a56ca2.png", "https://play.xbox.com/stream/BTNTWQD5V8WG/life-is-strange-2-episodio-1"),
+  CloudItem("Little Nightmares III", "https://cdn2.steamgriddb.com/grid/393ca095fe6861771123648b9ddbdf43.png", "https://play.xbox.com/stream/9PMWB693ZK7X/little-nightmares-iii"),
+  CloudItem("Marvel Rivals", "https://cdn2.steamgriddb.com/grid/ea2f872d27e9488ed72f866003620a83.jpg", "https://play.xbox.com/stream/9N8PMW7QMD3D/marvel-rivals"),
+  CloudItem("Naraka: Bladepoint", "https://cdn2.steamgriddb.com/grid/d4b448aa9eb0076910531596fcc9c9ce.jpg", "https://play.xbox.com/stream/9P8SQQJ5T94B/naraka-bladepoint"),
+  CloudItem("Neverwinter", "https://cdn2.steamgriddb.com/grid/7335ba6042ccf25993775d68f3a21d26.png", "https://play.xbox.com/stream/C0GQP41KXPVZ/neverwinter"),
+  CloudItem("Once Human", "https://cdn2.steamgriddb.com/grid/e3841a802cfdc359d5963b0d94593deb.png", "https://play.xbox.com/stream/9N0QWXC09MPT/once-human"),
+  CloudItem("Rainbow Six Siege", "https://cdn2.steamgriddb.com/grid/d656bba4a3a7032f1dae29ddd6ae0d89.png", "https://play.xbox.com/stream/C12T09DSVP8J/tom-clancys-rainbow-six-siege"),
+  CloudItem("Resident Evil Revelations 2", "https://cdn2.steamgriddb.com/grid/e67eecf0ca844bd510ca62420eb53769.png", "https://play.xbox.com/stream/C2BD1F6CB3L5/resident-evil-revelations-2-episodio-1"),
+  CloudItem("Rogue Company", "https://cdn2.steamgriddb.com/grid/916bb2180ee8407ba21fa465f153923e.png", "https://play.xbox.com/stream/BPHSZ44NGDB2/rogue-company"),
+  CloudItem("SMITE 2", "https://cdn2.steamgriddb.com/grid/d1cf730efac5e50b1ea0bd9750f46356.png", "https://play.xbox.com/stream/9NV8W1KJSQLL/smite-2"),
+  CloudItem("Splitgate", "https://cdn2.steamgriddb.com/grid/3cd4760f5ac9f99a485994a9234a13b6.png", "https://play.xbox.com/stream/9P4S1BPJLPHZ/splitgate"),
+  CloudItem("Star Trek: Resurgence", "https://cdn2.steamgriddb.com/grid/7ada938aa7f0d165b15f65b954b1e0d5.jpg", "https://play.xbox.com/stream/C3LF9PCRP9RP/star-trek-online"),
+  CloudItem("The Finals", "https://cdn2.steamgriddb.com/grid/2a8b50d2b0b3e92c28e79837eaca7b53.png", "https://play.xbox.com/stream/9PGD71CMDS0Z/the-finals"),
+  CloudItem("The First Descendant", "https://cdn2.steamgriddb.com/grid/a42714ec747e619be50c63bbe376784d.png", "https://play.xbox.com/stream/9P8FBXKMCLWC/the-first-descendant"),
+  CloudItem("Train Sim World 7", "https://cdn2.steamgriddb.com/grid/d3dba3fc4f9371bb7b5211dbb20a082d.png", "https://play.xbox.com/stream/9NLX1C7RRBRP/train-sim-world-7-free-starter-edition"),
+  CloudItem("UFL", "https://cdn2.steamgriddb.com/grid/c680c1dd666d518fb808bcd7e2710631.png", "https://play.xbox.com/stream/9NBBQK8PR7D6/ufl"),
+  CloudItem("Vigor", "https://cdn2.steamgriddb.com/grid/d3f1b45ce2a613659432ab1425047bf1.jpg", "https://play.xbox.com/stream/BQL8L17RV09Z/vigor"),
+  CloudItem("War Thunder", "https://cdn2.steamgriddb.com/grid/f69aa2b8ef6276214e009a37a7914043.jpg", "https://play.xbox.com/stream/BX1DTCBD1HXJ/war-thunder"),
+  CloudItem("Where Winds Meet", "https://cdn2.steamgriddb.com/grid/f217b5bc102a5c703c61f4ea3f1fd064.jpg", "https://play.xbox.com/stream/9N76QGDS5GJR/where-winds-meet"),
+  CloudItem("World of Tanks Modern Armor", "https://cdn2.steamgriddb.com/grid/0e01dc761576df14d4a6af8bdf4933a2.png", "https://play.xbox.com/stream/C57L9GR0HHB7/world-of-tanks-modern-armor"),
+  CloudItem("World of Warships: Legends", "https://cdn2.steamgriddb.com/grid/a8fb7388c8503a46e82bacf8e1b7d9ee.png", "https://play.xbox.com/stream/C1ZT6N30L1WH/world-of-warships-legends"),
+  CloudItem("Wuthering Waves", "https://cdn2.steamgriddb.com/grid/7cee9e13ee29834be975c2164736ad4d.png", "https://play.xbox.com/stream/9P41GS5W1C6L/wuthering-waves"),
+  CloudItem("Zenless Zone Zero", "https://cdn2.steamgriddb.com/grid/ec67232d98db337b536a51dfc365f359.jpg", "https://play.xbox.com/stream/9N4X0WFZ2STM/zenless-zone-zero"),
+];
+
+const List<CloudItem> kApps = [
+  CloudItem("Ryzen Cloud Gaming", "", "https://www.xbox.com/play", isApp: true),
+  CloudItem("GeForce NOW", "", "https://play.geforcenow.com", isApp: true),
+  CloudItem("Amazon Luna", "", "https://luna.amazon.com", isApp: true),
+  CloudItem("Steam (navegador)", "", "https://store.steampowered.com", isApp: true),
+];
