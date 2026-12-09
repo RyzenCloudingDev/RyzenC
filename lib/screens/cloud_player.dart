@@ -53,6 +53,23 @@ class _CloudPlayerState extends State<CloudPlayer> {
 
   AppState get _s => widget.state;
 
+  final List<String> _nlog = []; // erros do WebView (rede, HTTP, console) de sites comuns
+
+  void _nadd(String t) {
+    if (_nlog.length < 120) _nlog.add(t.length > 300 ? t.substring(0, 300) : t);
+  }
+
+  Future<void> _copyDiag() async {
+    final r = await _web?.evaluateJavascript(
+        source: 'window.__ryzenDiag ? window.__ryzenDiag() : "sem diagnóstico (a página ainda não carregou o script)"');
+    final txt = '${r ?? ''}\n--- nativo (WebView) ---\n${_nlog.join('\n')}';
+    await Clipboard.setData(ClipboardData(text: txt));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Diagnóstico copiado. Cole na conversa.'), duration: Duration(seconds: 3)),
+    );
+  }
+
   // Site comum (fora do xbox.com), como o FivePlay: abre com navegador de PC (UA do Windows + ryzen_pcweb.js).
   bool get _isWeb {
     if (!widget.item.isApp) return false;
@@ -203,6 +220,10 @@ return JSON.stringify({ok:ok,q:q,e:e,h:location.hostname});})()""";
       // site comum: sem opções do stream (FSR, mouse do xCloud, etc.)
       return [
         _MenuItem(Icons.play_arrow_rounded, 'Continuar', () => _setMenu(false), primary: true),
+        _MenuItem(Icons.bug_report_outlined, 'Copiar diagnóstico', () {
+          _setMenu(false);
+          _copyDiag();
+        }),
         _MenuItem(Icons.refresh, 'Recarregar a página', () {
           _setMenu(false);
           _web?.reload();
@@ -372,6 +393,7 @@ return JSON.stringify({ok:ok,q:q,e:e,h:location.hostname});})()""";
         // A diferença entre os modos está nos dados separados e no que o script do stream liga/desliga.
         userAgent: kUaDesktop,
         mixedContentMode: MixedContentMode.MIXED_CONTENT_ALWAYS_ALLOW,
+        isInspectable: true, // depuração pelo chrome://inspect (USB)
       ),
       onWebViewCreated: (c) {
         _web = c;
@@ -390,6 +412,17 @@ return JSON.stringify({ok:ok,q:q,e:e,h:location.hostname});})()""";
             return null;
           },
         );
+      },
+      onConsoleMessage: (c, m) {
+        if (_isWeb && (m.messageLevel == ConsoleMessageLevel.ERROR || m.messageLevel == ConsoleMessageLevel.WARNING)) {
+          _nadd('console: ${m.message}');
+        }
+      },
+      onReceivedError: (c, req, err) {
+        if (_isWeb) _nadd('rede: ${req.url} — ${err.description}');
+      },
+      onReceivedHttpError: (c, req, res) {
+        if (_isWeb) _nadd('http ${res.statusCode}: ${req.url}');
       },
       onProgressChanged: (c, p) {
         if (mounted) setState(() => _progress = p);

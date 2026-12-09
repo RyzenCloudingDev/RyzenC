@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import '../models.dart';
 import '../state.dart';
 import '../widgets/common.dart';
@@ -6,7 +7,39 @@ import '../engine/engine_titles.dart';
 import 'cloud_player.dart';
 import 'engine_player.dart';
 
-void openCloud(BuildContext context, AppState s, CloudItem g) {
+// Sites comuns que precisam de recursos que o WebView do Android não tem (ex.: FivePlay exige memória
+// isolada / crossOriginIsolated): abrem no Chrome (Custom Tabs). Se o Chrome não abrir, cai no WebView.
+class _ChromeTab extends ChromeSafariBrowser {}
+
+bool _isPlainSite(CloudItem g) {
+  if (!g.isApp) return false;
+  final h = Uri.tryParse(g.url)?.host.toLowerCase() ?? '';
+  return h.isNotEmpty && h != 'xbox.com' && !h.endsWith('.xbox.com');
+}
+
+Future<bool> _openInChrome(AppState s, CloudItem g) async {
+  try {
+    if (!await ChromeSafariBrowser.isAvailable()) return false;
+    s.markPlayed(g);
+    await _ChromeTab().open(
+      url: WebUri(g.url),
+      settings: ChromeSafariBrowserSettings(
+        shareState: CustomTabsShareState.SHARE_STATE_OFF,
+        enableUrlBarHiding: true,
+        showTitle: false,
+      ),
+    );
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+
+Future<void> openCloud(BuildContext context, AppState s, CloudItem g) async {
+  if (_isPlainSite(g)) {
+    if (await _openInChrome(s, g)) return;
+    if (!context.mounted) return;
+  }
   // Modo PC: jogos do xCloud abrem pelo motor do XStreaming (teclado e mouse nativos).
   // Apps e links sem productId continuam no navegador, como nos outros modos.
   final pid = g.isApp ? null : EngineTitles.productId(g.url);
