@@ -124,6 +124,15 @@ class MainActivity : FlutterActivity() {
                 "mouseButton" -> {
                     engine.mouseButton(call.argument<Int>("button") ?: 1, call.argument<Boolean>("down") == true); result.success(true)
                 }
+                "key" -> {
+                    val vk = call.argument<Int>("vk") ?: 0
+                    val down = call.argument<Boolean>("down") == true
+                    if (vk != 0 && keysGate) {
+                        if (down) { if (held.add(vk)) engine.key(vk, 0, true) }
+                        else if (held.remove(vk)) engine.key(vk, 0, false)
+                    }
+                    result.success(true)
+                }
                 "vpad" -> {
                     vButtons = call.argument<Int>("buttons") ?: 0
                     vLt = call.argument<Int>("lt") ?: 0; vRt = call.argument<Int>("rt") ?: 0
