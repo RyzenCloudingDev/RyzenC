@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../gfn/gfn.dart';
 import '../state.dart';
 import '../widgets/common.dart';
+import 'accounts_screen.dart';
 
 class SettingsTab extends StatelessWidget {
   final AppState state;
@@ -158,6 +159,14 @@ class SettingsTab extends StatelessWidget {
               ]),
             ),
             sub: 'Mouse físico. Vale na próxima vez que abrir um jogo',
+          ),
+          div,
+          _row(
+            'Contas de jogos',
+            _choice(context, 'Abrir', false, () {
+              Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AccountsScreen()));
+            }),
+            sub: 'Conecte Steam e Epic Games para não precisar entrar dentro do jogo',
           ),
           div,
           _row(
