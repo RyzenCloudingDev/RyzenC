@@ -38,9 +38,12 @@ class RyzenApp extends StatelessWidget {
         theme: ThemeData(
           brightness: Brightness.dark,
           scaffoldBackgroundColor: kBgMid,
-          colorScheme: const ColorScheme.dark(primary: kGold, secondary: kGold),
+          colorScheme: const ColorScheme.dark(primary: kGold, secondary: kGoldLight, surface: kPanel, onSurface: kInk),
+          appBarTheme: const AppBarTheme(backgroundColor: Colors.transparent, foregroundColor: kInk, elevation: 0),
+          progressIndicatorTheme: const ProgressIndicatorThemeData(color: kGold),
+          sliderTheme: const SliderThemeData(thumbColor: kGold, activeTrackColor: kGold),
           snackBarTheme: const SnackBarThemeData(
-            backgroundColor: Color(0xff2b2118),
+            backgroundColor: Color(0xff20283a),
             behavior: SnackBarBehavior.floating,
             contentTextStyle: TextStyle(color: kInk),
           ),
@@ -175,7 +178,7 @@ class NavBar extends StatelessWidget {
 
   Widget _item(double k, IconData icon, String label, bool on, VoidCallback onTap) {
     double d(double px) => px * k;
-    final col = on ? kGold : const Color(0xff7d6c52);
+    final col = on ? kGold : const Color(0xff8792a8);
     return Expanded(
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
@@ -213,7 +216,7 @@ class NavBar extends StatelessWidget {
             left: 0, right: 0, bottom: 0, height: d(114),
             child: Container(
               decoration: BoxDecoration(
-                color: const Color(0xf0161009),
+                color: const Color(0xf0131824),
                 borderRadius: BorderRadius.circular(d(57)),
                 border: Border.all(color: kGold.withAlpha(70), width: 1.2),
                 boxShadow: const [
