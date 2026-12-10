@@ -47,6 +47,16 @@ class Gfn {
       (await _ch.invokeMethod<bool>('openUrl', {'url': url})) == true;
   static Future<void> logout() => _ch.invokeMethod('logout');
 
+  // Contas de lojas ligadas ao GeForce NOW (Steam, Epic Games).
+  static Future<Map<String, dynamic>> accountsList() => _json('accountsList');
+  static Future<Map<String, dynamic>> accountLinkStart(String provider) =>
+      _json('accountLinkStart', {'provider': provider});
+  static Future<Map<String, dynamic>> accountLinkPoll() => _json('accountLinkPoll');
+  static Future<Map<String, dynamic>> accountSync(String provider) =>
+      _json('accountSync', {'provider': provider});
+  static Future<Map<String, dynamic>> accountUnlink(String provider) =>
+      _json('accountUnlink', {'provider': provider});
+
   static Future<void> start(Map<String, dynamic> args) => _ch.invokeMethod('start', args);
   static Future<void> stop() => _ch.invokeMethod('stop');
   static Future<void> setSens(double v) => _ch.invokeMethod('sens', {'value': v});
