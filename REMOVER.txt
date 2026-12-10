@@ -1,0 +1,12 @@
+Arquivos para APAGAR do repositório (tudo do Xbox/xCloud/XStreaming). O zip só leva arquivos novos/alterados,
+então estas remoções precisam ser feitas à mão (ou rodando remover_xcloud.sh na raiz do repositório).
+
+host/                                  (scripts do XStreaming, motor RN/Rust e view nativa antiga)
+android_host/MainActivity.kt           (substituída por android_overlay/kotlin/.../MainActivity.kt)
+lib/engine/                            (ponte do motor XStreaming)
+lib/config.dart                        (User-Agents do site do Xbox)
+lib/data/games.dart                    (lista fixa de jogos do xCloud)
+lib/screens/cloud_player.dart          (WebView do xCloud)
+lib/screens/engine_player.dart         (player do motor XStreaming)
+lib/screens/engine_login_gate.dart     (login Microsoft/XAL)
+assets/js/ryzen_stream.js              (script injetado no site do Xbox)

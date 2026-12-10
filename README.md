@@ -1,32 +1,29 @@
 # Ryzen
 
-App Android em Flutter que abre jogos e apps da nuvem, sempre em pé, com os jogos em tela cheia na horizontal.
+App Android em Flutter que abre jogos da nuvem pelo **GeForce NOW**, sempre em pé, com os jogos em tela
+cheia na horizontal.
 
-## Modos
+## Como funciona
 
-- **PC**: os jogos abrem pelo **motor do XStreaming** (vídeo nativo WebRTC com FSR). Teclado e mouse
-  físicos vão direto ao servidor do xCloud pelos relatórios de mouse e teclado do protocolo (nos jogos
-  que aceitam); nos outros, viram controle. Login próprio da conta Microsoft (XAL).
-- **Celular**: site do Xbox no WebView, com os controles de toque.
-- **Controle**: site do Xbox no WebView, como o Edge no Windows com um controle.
-
-Cada modo tem login e dados separados. Apps (não jogos) abrem no WebView em todos os modos.
-
-## Como o app é montado
-
-O app Flutter é um **módulo** (`pubspec.yaml` › `module`): vira uma biblioteca (AAR) que roda dentro do
-app [XStreaming](https://github.com/Geocld/XStreaming), que traz o motor de streaming.
-
-- `host/`: scripts que aplicam o motor, o app Ryzen e a view nativa no XStreaming (vieram do RyzenMobile).
-- `android_host/MainActivity.kt`: a Activity do Ryzen (captura do mouse, teclado e controle; ponte do motor).
-- `.github/workflows/build.yml`: compila o AAR, baixa o XStreaming, aplica `host/` e gera o APK.
+- **Streaming nativo em Kotlin** (`android_overlay/kotlin/.../gfn/`), sem XStreaming, React Native ou Rust:
+  - `GfnAuth`: login NVIDIA por código de dispositivo (abre a página da NVIDIA, você entra e confirma) e renovação dos tokens;
+  - `GfnCloudMatch`: cria, consulta e encerra a sessão no CloudMatch;
+  - `GfnSignaling` + `SdpUtil`: sinalização WSS e ajustes de SDP (modo WebRTC do OpenNOW);
+  - `GfnEngine`: WebRTC (`stream-webrtc-android`), decodificação por hardware, canais de entrada;
+  - `GfnInput`: pacotes de teclado, mouse e controle (formato do OpenNOW);
+  - `SharpenDrawer` / `GfnVideoView`: vídeo nativo com nitidez adaptativa (CAS).
+- O catálogo vem da lista pública de jogos suportados do GeForce NOW.
+- Teclado, mouse e controle físicos vão direto ao servidor; há também controle virtual e toque como mouse.
 
 ## Gerar o APK
 
-1. Aba **Actions → Build APK → Run workflow**. O build demora (compila Flutter, React Native e Rust).
+1. Aba **Actions → Build APK → Run workflow**.
 2. Baixe o APK na **Release** criada pelo build.
 
-## Licença
+O workflow roda `flutter create` (gera a pasta `android/`) e `tool/apply_android.py` (aplica o Kotlin, o manifest, os
+ícones e as dependências).
 
-O XStreaming é licenciado pela **GNU AGPL-3.0**. Como o APK inclui o XStreaming, quem distribuir o app
-precisa manter o código-fonte disponível sob a mesma licença.
+## Aviso
+
+O GeForce NOW é um serviço da NVIDIA. Este app usa endpoints não documentados, como o OpenNOW, e não é afiliado nem
+aprovado pela NVIDIA. Os protocolos vêm do [OpenNOW](https://github.com/OpenCloudGaming/OpenNOW) (licença do projeto original).
