@@ -54,7 +54,7 @@ class SettingsTab extends StatelessWidget {
       thumbColor: WidgetStateProperty.resolveWith(
           (st) => st.contains(WidgetState.selected) ? a : kInkSoft),
       trackColor: WidgetStateProperty.resolveWith((st) =>
-          st.contains(WidgetState.selected) ? a.withAlpha(110) : const Color(0x44b9a37a)),
+          st.contains(WidgetState.selected) ? a.withAlpha(110) : const Color(0x448793a9)),
     );
   }
 

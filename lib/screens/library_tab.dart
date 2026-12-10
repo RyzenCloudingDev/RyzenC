@@ -29,9 +29,9 @@ class LibraryTab extends StatelessWidget {
                 decoration: BoxDecoration(
                   gradient: on
                       ? accentGradient(a)
-                      : const LinearGradient(colors: [Color(0xcc2b2118), Color(0x99211911)]),
+                      : const LinearGradient(colors: [Color(0xcc20283a), Color(0x99202738)]),
                   borderRadius: BorderRadius.circular(23),
-                  border: Border.all(color: kGold.withAlpha(on ? 200 : 90)),
+                  border: Border.all(color: on ? kGold.withAlpha(210) : const Color(0xff7185ae).withAlpha(75)),
                   boxShadow: const [BoxShadow(color: Color(0x44000000), blurRadius: 10, offset: Offset(0, 4))],
                 ),
                 child: Text(kChips[i],

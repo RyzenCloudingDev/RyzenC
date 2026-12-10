@@ -152,7 +152,7 @@ class _HomeTabState extends State<HomeTab> {
               decoration: BoxDecoration(
                 color: kPanel,
                 borderRadius: BorderRadius.circular(d(44)),
-                border: Border.all(color: kGold.withAlpha(60), width: 1.2),
+                border: Border.all(color: const Color(0xff7185ae).withAlpha(85), width: 1.2),
                 boxShadow: const [
                   BoxShadow(color: Color(0x66000000), blurRadius: 22, offset: Offset(0, 9)),
                 ],
@@ -168,7 +168,7 @@ class _HomeTabState extends State<HomeTab> {
                         gradient: LinearGradient(
                           begin: Alignment.topLeft,
                           end: Alignment.bottomRight,
-                          colors: [Color(0xff241a12), Color(0xff1a120d)],
+                          colors: [Color(0xff20283a), Color(0xff111722)],
                         ),
                       ),
                       padding: EdgeInsets.fromLTRB(d(32), d(36), d(28), d(30)),
@@ -245,7 +245,7 @@ class _HeroArt extends StatelessWidget {
             stops: [0.02, 0.48],
           ).createShader(r),
           child: Image.asset(
-            'assets/img/hero.jpg',
+            'assets/img/hero.png',
             fit: BoxFit.cover,
             alignment: const Alignment(-0.35, -1.0),
             errorBuilder: (_, __, ___) => const SizedBox(),
@@ -317,7 +317,7 @@ class _HeroPage extends StatelessWidget {
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(caption,
               style: TextStyle(
-                  color: const Color(0xff9a8866),
+                  color: const Color(0xff83cfff),
                   fontSize: d(18),
                   letterSpacing: d(4.2),
                   fontWeight: FontWeight.w500)),
@@ -338,7 +338,7 @@ class _HeroPage extends StatelessWidget {
             constraints: BoxConstraints(maxWidth: d(380)),
             child: Text(sub,
                 style: TextStyle(
-                    color: const Color(0xffd6c7a4), fontSize: d(29), height: 1.3)),
+                    color: const Color(0xffc0c9da), fontSize: d(29), height: 1.3)),
           ),
           SizedBox(height: d(38)),
           GestureDetector(
@@ -412,7 +412,7 @@ class _FortnitePainter extends CustomPainter {
         ).createShader(rect),
     );
     // torres ao longe (ficam atrás das colinas)
-    final tower = Paint()..color = const Color(0xff2e2216);
+    final tower = Paint()..color = const Color(0xff172139);
     void castle(double cx, double tw, double top) {
       canvas.drawRect(Rect.fromLTWH(cx - tw / 2, h * top, tw, h * 0.2), tower);
       final roof = Path()
@@ -435,7 +435,7 @@ class _FortnitePainter extends CustomPainter {
       ..lineTo(w, h)
       ..lineTo(0, h)
       ..close();
-    canvas.drawPath(hills, Paint()..color = kBronze);
+    canvas.drawPath(hills, Paint()..color = const Color(0xff101827));
     // letra F
     final fx = w * 0.405;
     final fy = h * 0.29;
