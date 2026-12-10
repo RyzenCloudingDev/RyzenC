@@ -164,7 +164,9 @@ class GfnAuth(ctx: Context) {
             .header("Accept", "application/json, text/plain, */*")
             .header("Origin", GfnConst.ORIGIN).header("Referer", GfnConst.ORIGIN + "/")
             .header("User-Agent", GfnConst.UA_DECK).build()
-        http.newCall(req).execute().use { r ->
+        // Falha de rede (DNS, sinal, app voltando do navegador): não é erro do login, tenta de novo no próximo ciclo.
+        val resp = try { http.newCall(req).execute() } catch (_: java.io.IOException) { return "pending" }
+        resp.use { r ->
             val o = try { JSONObject(r.body?.string().orEmpty()) } catch (_: Throwable) { JSONObject() }
             if (!r.isSuccessful) {
                 return when (o.optString("error")) {
@@ -245,9 +247,9 @@ class GfnAuth(ctx: Context) {
 
     /** Garante um token válido (renova se faltar menos de 10 min). Lança GfnException("auth") se o login caiu. */
     @Synchronized
-    fun ensureFresh(): AuthSession {
+    fun ensureFresh(force: Boolean = false): AuthSession {
         val s = session ?: throw GfnException("auth", "Entre na sua conta NVIDIA.")
-        if (s.expiresAt - GfnConst.nowMs() > 10 * 60_000) return s
+        if (!force && s.expiresAt - GfnConst.nowMs() > 10 * 60_000) return s
         var definitive = true
         val tries = ArrayList<FormBody>()
         if (s.clientToken != null && s.clientTokenExpiresAt > GfnConst.nowMs()) {
@@ -262,6 +264,7 @@ class GfnAuth(ctx: Context) {
                     .add("client_id", GfnConst.CLIENT_ID).build(),
             )
         }
+        if (force && tries.isEmpty()) return s // nada para renovar: segue com o token atual
         for (form in tries) {
             try {
                 val req = Request.Builder().url(GfnConst.URL_TOKEN).post(form)

@@ -36,23 +36,35 @@ data class StreamPrefs(
     val language: String = "en_US",
 )
 
+private const val UA_BROWSER =
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36"
+
 class GfnCloudMatch(private val auth: GfnAuth) {
     private val http = Http.client
     private val text = "text/plain".toMediaType()
+    private val json = "application/json".toMediaType()
 
-    private fun headers(rb: Request.Builder, token: String): Request.Builder = rb
-        .header("User-Agent", GfnConst.UA_BIFROST)
-        .header("Authorization", "GFNJWT $token")
-        .header("nv-client-id", GfnConst.LCARS_CLIENT_ID)
-        .header("nv-client-streamer", "NVIDIA-CLASSIC")
-        .header("nv-client-type", "NATIVE")
-        .header("nv-client-version", GfnConst.CLIENT_VERSION)
-        .header("nv-device-os", "WINDOWS")
-        .header("nv-device-type", "DESKTOP")
-        .header("nv-device-make", "UNKNOWN")
-        .header("nv-device-model", "UNKNOWN")
-        .header("x-device-id", auth.deviceId)
-        .header("x-nv-client-identity", GfnConst.UA_BIFROST)
+    /**
+     * browser = true usa a identidade de navegador Chrome (como o OpenNOW faz no CREATE de sessões WebRTC
+     * da NVIDIA); a identidade "nativa" pode ser recusada ou receber um assento RTSPS em vez de WebRTC.
+     */
+    private fun headers(rb: Request.Builder, token: String, browser: Boolean = false): Request.Builder {
+        val ua = if (browser) UA_BROWSER else GfnConst.UA_BIFROST
+        rb.header("User-Agent", ua)
+            .header("Authorization", "GFNJWT $token")
+            .header("nv-client-id", GfnConst.LCARS_CLIENT_ID)
+            .header("nv-client-streamer", if (browser) "WEBRTC" else "NVIDIA-CLASSIC")
+            .header("nv-client-type", if (browser) "BROWSER" else "NATIVE")
+            .header("nv-client-version", GfnConst.CLIENT_VERSION)
+            .header("nv-device-os", "WINDOWS")
+            .header("nv-device-type", "DESKTOP")
+            .header("nv-device-make", "UNKNOWN")
+            .header("nv-device-model", "UNKNOWN")
+            .header("x-device-id", auth.deviceId)
+            .header("x-nv-client-identity", ua)
+        if (browser) rb.header("nv-browser-type", "CHROME")
+        return rb
+    }
 
     private fun baseOf(a: AuthSession): String {
         val u = a.provider.streamingUrl
@@ -61,7 +73,7 @@ class GfnCloudMatch(private val auth: GfnAuth) {
 
     // ---------- criar ----------
 
-    private fun body(appId: String, title: String, p: StreamPrefs): JSONObject {
+    private fun body(appId: String, title: String, p: StreamPrefs, platform: String = "Windows"): JSONObject {
         val tzMs = TimeZone.getDefault().getOffset(System.currentTimeMillis()).toLong()
         val meta = JSONArray()
             .put(JSONObject().put("key", "wssignaling").put("value", "1"))
@@ -91,7 +103,7 @@ class GfnCloudMatch(private val auth: GfnAuth) {
             .put("clientVersion", "30.0")
             .put("sdkVersion", "1.0")           // modo WebRTC (compatibilidade do OpenNOW)
             .put("streamerVersion", 1)
-            .put("clientPlatformName", "Windows")
+            .put("clientPlatformName", platform)
             .put("clientRequestMonitorSettings", JSONArray().put(monitor))
             .put("useOps", true)
             .put("audioMode", 2)
@@ -113,18 +125,34 @@ class GfnCloudMatch(private val auth: GfnAuth) {
     }
 
     fun create(appId: String, title: String, prefs: StreamPrefs): SessionInfo {
-        val a = auth.ensureFresh()
+        var a = auth.ensureFresh()
         val base = baseOf(a)
+        val browser = a.provider.code.equals("NVIDIA", ignoreCase = true)
         val url = "${base}v2/session?keyboardLayout=en-US&languageCode=${prefs.language}"
         var attempt = 0
+        var refreshed = false
         while (true) {
-            val req = headers(Request.Builder().url(url), a.serviceToken)
-                .post(body(appId, title, prefs).toString().toRequestBody(text)).build()
+            val payload = body(appId, title, prefs, if (browser) "browser" else "Windows").toString()
+            val req = headers(Request.Builder().url(url), a.serviceToken, browser)
+                .post(payload.toRequestBody(if (browser) json else text)).build()
             http.newCall(req).execute().use { r ->
                 val raw = r.body?.string().orEmpty()
                 val o = try { JSONObject(raw) } catch (_: Throwable) { JSONObject() }
                 val code = o.optJSONObject("requestStatus")?.optInt("statusCode", -1) ?: -1
-                if (r.code == 401 || r.code == 403) throw GfnException("auth", "A NVIDIA recusou o login (HTTP ${r.code}). Entre de novo.")
+                if (r.code == 401 || r.code == 403) {
+                    if (!refreshed) {
+                        // uma tentativa com token renovado à força antes de desistir
+                        refreshed = true
+                        a = auth.ensureFresh(force = true)
+                        return@use
+                    }
+                    val d = o.optJSONObject("requestStatus")?.optString("statusDescription").orEmpty()
+                        .ifEmpty { raw.replace(Regex("\\s+"), " ").take(120) }
+                    throw GfnException(
+                        "auth",
+                        "A NVIDIA recusou o login (HTTP ${r.code})" + (if (d.isNotEmpty()) " [$d]" else "") + ". Entre de novo.",
+                    )
+                }
                 val conflict = code == 11 ||
                     o.optJSONObject("requestStatus")?.optString("statusDescription").orEmpty().uppercase().contains("SESSION_LIMIT")
                 if (conflict && attempt == 0) {
