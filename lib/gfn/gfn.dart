@@ -68,6 +68,9 @@ class Gfn {
   static Future<void> mouseButton(int button, bool down) =>
       _ch.invokeMethod('mouseButton', {'button': button, 'down': down});
 
+  /// Tecla do teclado virtual (código de tecla do Windows, ex.: 0x57 = W).
+  static Future<void> key(int vk, bool down) => _ch.invokeMethod('key', {'vk': vk, 'down': down});
+
   /// Controle virtual: buttons no padrão XInput, gatilhos 0-255, analógicos -32767..32767 (cima positivo).
   static Future<void> vpad(int buttons, int lt, int rt, int lx, int ly, int rx, int ry) =>
       _ch.invokeMethod('vpad', {'buttons': buttons, 'lt': lt, 'rt': rt, 'lx': lx, 'ly': ly, 'rx': rx, 'ry': ry});
