@@ -103,6 +103,16 @@ class GfnAccounts(private val auth: GfnAuth) {
         }
     }
 
+    /** true se há conta de loja (Steam/Epic) conectada e não vencida: o jogo então abre já logado nela. */
+    fun hasLinkedAccount(): Boolean {
+        val arr = JSONObject(list()).getJSONArray("accounts")
+        for (i in 0 until arr.length()) {
+            val a = arr.getJSONObject(i)
+            if (a.getBoolean("connected") && !a.getBoolean("expired")) return true
+        }
+        return false
+    }
+
     // ---------- vincular ----------
 
     private fun bind(): ServerSocket {

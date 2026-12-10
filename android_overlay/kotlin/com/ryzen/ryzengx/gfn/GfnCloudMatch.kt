@@ -73,7 +73,7 @@ class GfnCloudMatch(private val auth: GfnAuth) {
 
     // ---------- criar ----------
 
-    private fun body(appId: String, title: String, p: StreamPrefs, platform: String = "Windows"): JSONObject {
+    private fun body(appId: String, title: String, p: StreamPrefs, platform: String = "Windows", accountLinked: Boolean = false): JSONObject {
         val tzMs = TimeZone.getDefault().getOffset(System.currentTimeMillis()).toLong()
         val meta = JSONArray()
             .put(JSONObject().put("key", "wssignaling").put("value", "1"))
@@ -117,14 +117,14 @@ class GfnCloudMatch(private val auth: GfnAuth) {
             .put("appLaunchMode", 1)
             .put("secureRTSPSupported", false)
             .put("partnerCustomData", JSONObject.NULL)
-            .put("accountLinked", false)
+            .put("accountLinked", accountLinked)
             .put("enablePersistingInGameSettings", true)
             .put("userAge", 25)
             .put("requestedStreamingFeatures", features)
         return JSONObject().put("sessionRequestData", req)
     }
 
-    fun create(appId: String, title: String, prefs: StreamPrefs): SessionInfo {
+    fun create(appId: String, title: String, prefs: StreamPrefs, accountLinked: Boolean = false): SessionInfo {
         var a = auth.ensureFresh()
         val base = baseOf(a)
         val browser = a.provider.code.equals("NVIDIA", ignoreCase = true)
@@ -132,7 +132,7 @@ class GfnCloudMatch(private val auth: GfnAuth) {
         var attempt = 0
         var refreshed = false
         while (true) {
-            val payload = body(appId, title, prefs, if (browser) "browser" else "Windows").toString()
+            val payload = body(appId, title, prefs, if (browser) "browser" else "Windows", accountLinked).toString()
             val req = headers(Request.Builder().url(url), a.serviceToken, browser)
                 .post(payload.toRequestBody(if (browser) json else text)).build()
             http.newCall(req).execute().use { r ->

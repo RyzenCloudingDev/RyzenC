@@ -30,6 +30,7 @@ import java.util.concurrent.Executors
 class GfnEngine(private val app: Context, private val emit: (String, JSONObject) -> Unit) {
     val auth = GfnAuth(app)
     private val cm = GfnCloudMatch(auth)
+    private val accounts = GfnAccounts(auth)
     val egl: EglBase by lazy { EglBase.create() }
     private val exec = Executors.newSingleThreadExecutor()
     private val input = GfnInput()
@@ -84,7 +85,9 @@ class GfnEngine(private val app: Context, private val emit: (String, JSONObject)
         try {
             stage("auth"); auth.ensureFresh()
             stage("session")
-            var s = cm.create(appId, title, p)
+            // conta de loja conectada (Epic/Steam): avisa a sessão para abrir o jogo já logado nela
+            val linked = try { accounts.hasLinkedAccount() } catch (_: Throwable) { false }
+            var s = cm.create(appId, title, p, linked)
             info = s
             val t0 = System.currentTimeMillis()
             var readySince = 0L
