@@ -245,11 +245,30 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Com "preencher a tela", pede ao servidor um vídeo na proporção da tela do aparelho (em vez de 16:9),
+  /// para que preencher não corte o topo e a base da imagem. Sem preencher, mantém 16:9.
+  int _streamWidth(int height) {
+    final base = height == 720 ? 1280 : 1920;
+    if (!fill) return base;
+    try {
+      final views = WidgetsBinding.instance.platformDispatcher.views;
+      if (views.isEmpty) return base;
+      final s = views.first.physicalSize;
+      final long = s.width > s.height ? s.width : s.height;
+      final short = s.width > s.height ? s.height : s.width;
+      if (short <= 0) return base;
+      final aspect = (long / short).clamp(16 / 9, 21 / 9);
+      return ((height * aspect) / 8).round() * 8;
+    } catch (_) {
+      return base;
+    }
+  }
+
   /// Parâmetros da sessão enviados ao motor.
   Map<String, dynamic> sessionArgs(CloudItem g) => {
         'appId': g.appId,
         'title': g.title,
-        'width': resolution == 0 ? 1280 : 1920,
+        'width': _streamWidth(resolution == 0 ? 720 : 1080),
         'height': resolution == 0 ? 720 : 1080,
         'fps': fps,
         'maxKbps': bitrate * 1000,
