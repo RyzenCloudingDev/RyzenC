@@ -1,10 +1,16 @@
 package com.ryzen.ryzengx
 
+import android.app.PictureInPictureParams
+import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
+import android.util.Rational
 import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.MotionEvent
@@ -35,6 +41,8 @@ class MainActivity : FlutterActivity() {
     private lateinit var engine: GfnEngine
 
     private var streaming = false
+    private var inPip = false
+    private var pipRatio = Rational(16, 9)
     private var keysGate = true
     private var sens = 1f
     private var mouseAccX = 0f
@@ -108,6 +116,8 @@ class MainActivity : FlutterActivity() {
                     sens = (call.argument<Double>("sens") ?: 1.0).toFloat()
                     resetInput()
                     streaming = true; keysGate = true
+                    pipRatio = ratioOf(prefs.width, prefs.height)
+                    updatePip()
                     capture(true)
                     engine.start(call.argument<String>("appId") ?: "", call.argument<String>("title") ?: "", prefs)
                     result.success(true)
@@ -152,7 +162,71 @@ class MainActivity : FlutterActivity() {
         releaseAll()
         capture(false)
         streaming = false
+        updatePip()
         engine.stop()
+    }
+
+    // ---------- janela flutuante (picture-in-picture) ----------
+    // Ao sair do app (Home, gesto, trocar de app) com um jogo aberto, o vídeo continua numa janela
+    // flutuante e a sessão segue rodando. Fechar a janela (X) encerra o jogo.
+
+    private fun canPip() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+        packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)
+
+    /** O PiP só aceita proporções entre 1:2,39 e 2,39:1. */
+    private fun ratioOf(w: Int, h: Int): Rational {
+        if (w <= 0 || h <= 0) return Rational(16, 9)
+        val r = w.toFloat() / h
+        return when {
+            r > 2.39f -> Rational(239, 100)
+            r < 1f / 2.39f -> Rational(100, 239)
+            else -> Rational(w, h)
+        }
+    }
+
+    private fun pipParams(): PictureInPictureParams? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return null
+        val b = PictureInPictureParams.Builder().setAspectRatio(pipRatio)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            b.setAutoEnterEnabled(streaming).setSeamlessResizeEnabled(false)
+        }
+        return b.build()
+    }
+
+    private fun updatePip() {
+        if (!canPip()) return
+        pipParams()?.let { runCatching { setPictureInPictureParams(it) } }
+    }
+
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        if (streaming && canPip() && !isInPictureInPictureMode) {
+            pipParams()?.let { runCatching { enterPictureInPictureMode(it) } }
+        }
+    }
+
+    override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        inPip = isInPictureInPictureMode
+        if (inPip) {
+            releaseAll()
+            capture(false)
+        } else if (streaming && keysGate) {
+            capture(true)
+        }
+        channel?.invokeMethod("pip", isInPictureInPictureMode)
+    }
+
+    override fun onStop() {
+        super.onStop()
+        // Parou com a janela flutuante e a tela ligada: o usuário fechou o PiP no X. Encerra o jogo.
+        // (Com a tela apagada o jogo segue como estava.)
+        val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+        if (inPip && streaming && pm.isInteractive) {
+            inPip = false
+            stopStreaming()
+            finishAndRemoveTask()
+        }
     }
 
     override fun onDestroy() {
