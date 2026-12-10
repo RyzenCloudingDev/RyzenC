@@ -10,6 +10,7 @@ import '../models.dart';
 import '../state.dart';
 import '../widgets/common.dart';
 import '../widgets/loading_overlay.dart';
+import '../widgets/fortnite_pad.dart';
 import '../widgets/virtual_pad.dart';
 
 const _kViewType = 'ryzen/gfn_view';
@@ -40,6 +41,9 @@ class _GfnPlayerState extends State<GfnPlayer> {
   Map<String, dynamic> _stats = const {};
 
   AppState get _s => widget.state;
+
+  /// Só no Fortnite: layout de toque próprio (teclado + mouse virtuais).
+  bool get _fortnite => widget.item.title.toLowerCase().contains('fortnite');
 
   @override
   void initState() {
@@ -228,8 +232,9 @@ class _GfnPlayerState extends State<GfnPlayer> {
           backgroundColor: Colors.black,
           body: Stack(children: [
             Positioned.fill(child: _video()),
-            if (ready && !_menu && _s.touchMouse) _touchMouse(),
-            if (ready && !_menu && _s.vpad) const Positioned.fill(child: VirtualPad()),
+            if (ready && !_menu && _s.touchMouse && !(_fortnite && _s.vpad)) _touchMouse(),
+            if (ready && !_menu && _s.vpad)
+              Positioned.fill(child: _fortnite ? const FortnitePad() : const VirtualPad()),
             Positioned.fill(
               child: AnimatedSwitcher(
                 duration: const Duration(milliseconds: 450),
