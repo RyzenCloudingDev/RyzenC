@@ -33,6 +33,16 @@ for f in (OV / "res").rglob("*"):
         o = RES / f.relative_to(OV / "res")
         o.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy(f, o)
+# arquivos de recurso sem extensão (perdida ao copiar para o repositório): o Gradle recusa o build
+for f in RES.rglob("*"):
+    if f.is_file() and f.suffix == "":
+        head = f.read_bytes()[:1]
+        if head == b"<":
+            f.rename(f.with_suffix(".xml"))
+        elif head == b"\x89":
+            f.rename(f.with_suffix(".png"))
+        else:
+            f.unlink()
 for sx in RES.glob("values*/strings.xml"):
     t = sx.read_text()
     sx.write_text(re.sub(r'(<string name="app_name"[^>]*>)[^<]*(</string>)', r"\g<1>Ryzen\g<2>", t))
