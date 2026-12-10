@@ -245,8 +245,9 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Com "preencher a tela", pede ao servidor um vídeo na proporção da tela do aparelho (em vez de 16:9),
-  /// para que preencher não corte o topo e a base da imagem. Sem preencher, mantém 16:9.
+  /// Com "preencher a tela" num celular comprido (20:9, 19,5:9...), pede o modo 21:9 que a NVIDIA oferece
+  /// (2560x1080 no 1080p, 1680x720 no 720p) em vez de 16:9, para o preenchimento cortar quase nada.
+  /// A NVIDIA só aceita resoluções da lista dela, então não dá para pedir a medida exata da tela.
   int _streamWidth(int height) {
     final base = height == 720 ? 1280 : 1920;
     if (!fill) return base;
@@ -256,9 +257,8 @@ class AppState extends ChangeNotifier {
       final s = views.first.physicalSize;
       final long = s.width > s.height ? s.width : s.height;
       final short = s.width > s.height ? s.height : s.width;
-      if (short <= 0) return base;
-      final aspect = (long / short).clamp(16 / 9, 21 / 9);
-      return ((height * aspect) / 8).round() * 8;
+      if (short <= 0 || long / short < 1.95) return base;
+      return height == 720 ? 1680 : 2560;
     } catch (_) {
       return base;
     }
