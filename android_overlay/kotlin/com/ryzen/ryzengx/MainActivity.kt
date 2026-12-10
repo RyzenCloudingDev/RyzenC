@@ -10,6 +10,7 @@ import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import com.ryzen.ryzengx.gfn.GfnAccounts
 import com.ryzen.ryzengx.gfn.GfnEngine
 import com.ryzen.ryzengx.gfn.GfnException
 import com.ryzen.ryzengx.gfn.GfnHolder
@@ -59,6 +60,7 @@ class MainActivity : FlutterActivity() {
             ui.post { ch.invokeMethod("event", mapOf("name" to name, "json" to json.toString())) }
         }
         GfnHolder.engine = engine
+        val accounts = GfnAccounts(engine.auth)
         flutterEngine.platformViewsController.registry.registerViewFactory("ryzen/gfn_view", GfnVideoViewFactory(messenger))
 
         ch.setMethodCallHandler { call, result ->
@@ -89,6 +91,11 @@ class MainActivity : FlutterActivity() {
                         result.success(true)
                     } catch (e: Throwable) { result.success(false) }
                 }
+                "accountsList" -> async { accounts.list() }
+                "accountLinkStart" -> async { accounts.startLink(call.argument<String>("provider") ?: "") }
+                "accountLinkPoll" -> async { accounts.pollLink() }
+                "accountSync" -> async { accounts.sync(call.argument<String>("provider") ?: "") }
+                "accountUnlink" -> async { accounts.unlink(call.argument<String>("provider") ?: "") }
                 "logout" -> async { engine.logout(); true }
                 "start" -> {
                     val prefs = StreamPrefs(
