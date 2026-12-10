@@ -134,7 +134,7 @@ class _GfnPlayerState extends State<GfnPlayer> {
       (Icons.gamepad, 'Controle na tela: ${_s.vpad ? 'Ligado' : 'Desligado'}', () => _s.setVpad(!_s.vpad)),
       (Icons.touch_app, 'Toque como mouse: ${_s.touchMouse ? 'Ligado' : 'Desligado'}',
           () => _s.setTouchMouse(!_s.touchMouse)),
-      (Icons.fit_screen, 'Preencher a tela: ${_s.fill ? 'Ligado' : 'Desligado'}', () {
+      (Icons.fit_screen, 'Esticar tela: ${_s.fill ? 'Ligado' : 'Desligado'}', () {
         _s.setFill(!_s.fill);
         _viewCh?.invokeMethod('fill', _s.fill).catchError((_) => null);
       }),

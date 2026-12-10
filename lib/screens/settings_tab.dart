@@ -122,9 +122,9 @@ class SettingsTab extends StatelessWidget {
           ),
           div,
           _row(
-            'Preencher a tela',
+            'Esticar tela',
             _sw(context, state.fill, state.setFill),
-            sub: 'Ligado: preenche a tela toda e corta as bordas (parece zoom). Desligado: mostra a imagem inteira, com barras pretas finas',
+            sub: 'Ligado: estica a imagem para preencher a tela toda, sem barras pretas e sem cortar nada (deforma um pouco). Desligado: mostra a imagem na proporção certa, com barras pretas finas',
           ),
           div,
           _row(
