@@ -13,12 +13,16 @@ class Gfn {
   static const _ch = MethodChannel('ryzen/gfn');
   static final _events = StreamController<GfnEvent>.broadcast();
   static final _menu = StreamController<void>.broadcast();
+  static final _pip = StreamController<bool>.broadcast();
   static bool _ready = false;
 
   static Stream<GfnEvent> get events => _events.stream;
 
   /// Gamepad Home / Select+Start durante o jogo.
   static Stream<void> get menu => _menu.stream;
+
+  /// true quando o jogo está na janela flutuante (PiP), false ao voltar para a tela cheia.
+  static Stream<bool> get pip => _pip.stream;
 
   static void init() {
     if (_ready) return;
@@ -30,6 +34,8 @@ class Gfn {
         _events.add(GfnEvent(a['name'] as String, Map<String, dynamic>.from(d as Map)));
       } else if (c.method == 'menu') {
         _menu.add(null);
+      } else if (c.method == 'pip') {
+        _pip.add(c.arguments == true);
       }
       return null;
     });
