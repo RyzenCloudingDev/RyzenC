@@ -5,23 +5,23 @@ import '../models.dart';
 /// Nome da marca mostrado no topo da tela inicial.
 const String kBrand = 'RYZEN';
 
-// Paleta "Alice": sépia, ouro e preto tinta (tirada da ilustração de referência)
-const Color kInk = Color(0xfff3e6c8); // texto principal (creme)
-const Color kInkSoft = Color(0xffb9a37a); // texto secundário
-const Color kIconBlue = Color(0xffc79c4d); // ícones (nome antigo mantido)
-const Color kGold = Color(0xffc79c4d); // cor de destaque
-const Color kGoldLight = Color(0xffe6c98c);
-const Color kGoldDark = Color(0xff8f6a31);
-const Color kBronze = Color(0xff463525);
-const Color kOnGold = Color(0xff1a1108); // texto/ícone sobre o dourado
-const Color kPanel = Color(0xff1d1511); // painéis e cartões
-const Color kBgTop = Color(0xff1d1511);
-const Color kBgMid = Color(0xff100c09);
-const Color kBgBot = Color(0xff0a0807);
+// Paleta Ryzen Cloud: preto azulado, superfícies de vidro e destaque ciano.
+const Color kInk = Color(0xfff4f6fb);
+const Color kInkSoft = Color(0xffaab3c5);
+const Color kIconBlue = Color(0xffa9b5ce);
+const Color kGold = Color(0xff39bfff); // nome mantido para compatibilidade com a UI existente
+const Color kGoldLight = Color(0xff7cddff);
+const Color kGoldDark = Color(0xff2458c7);
+const Color kBronze = Color(0xff18233a);
+const Color kOnGold = Color(0xff07111f);
+const Color kPanel = Color(0xff151a27);
+const Color kBgTop = Color(0xff111722);
+const Color kBgMid = Color(0xff080b12);
+const Color kBgBot = Color(0xff05070c);
 
 Color accentOf(BuildContext c) => Theme.of(c).colorScheme.primary;
 
-/// Segunda cor do degradê dos botões (puxa o dourado para o bronze).
+/// Segunda cor do degradê dos botões (azul profundo).
 Color accent2Of(Color a) => Color.lerp(a, kGoldDark, 0.85)!;
 
 LinearGradient accentGradient(Color a) => LinearGradient(
@@ -39,7 +39,7 @@ double fakeRating(CloudItem g) {
   return 4.5 + (h % 5) / 10.0;
 }
 
-/// Painel escuro e fosco: desfoque do fundo + degradê sépia + borda dourada fina.
+/// Painel escuro translúcido com desfoque, borda azul discreta e brilho frio.
 class Glass extends StatelessWidget {
   final Widget? child;
   final double radius;
@@ -60,7 +60,7 @@ class Glass extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final r = BorderRadius.circular(radius);
-    final base = tint ?? const Color(0xff2b2118);
+    final base = tint ?? const Color(0xff1b2232);
     return DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: r,
@@ -84,7 +84,7 @@ class Glass extends StatelessWidget {
                   base.withAlpha((170 * opacity).round()),
                 ],
               ),
-              border: Border.all(color: kGold.withAlpha(70), width: 1.2),
+              border: Border.all(color: const Color(0xff7185ae).withAlpha(65), width: 1.2),
             ),
             child: child,
           ),
@@ -108,7 +108,7 @@ class Panel extends StatelessWidget {
   }
 }
 
-/// Fundo: preto tinta com brilho sépia (sem imagem).
+/// Fundo preto azulado com reflexos sutis em azul.
 class GlassBackground extends StatelessWidget {
   const GlassBackground({super.key});
   @override
@@ -127,9 +127,9 @@ class GlassBackground extends StatelessWidget {
       DecoratedBox(
         decoration: BoxDecoration(
           gradient: RadialGradient(
-            center: const Alignment(0.9, -0.75),
-            radius: 0.9,
-            colors: [kGoldDark.withAlpha(70), kGoldDark.withAlpha(0)],
+            center: const Alignment(0.78, -0.70),
+            radius: 1.05,
+            colors: [const Color(0xff315ca8).withAlpha(62), const Color(0xff315ca8).withAlpha(0)],
           ),
         ),
       ),
@@ -137,17 +137,19 @@ class GlassBackground extends StatelessWidget {
   }
 }
 
-/// Marca: um "X" formado por duas barras cruzadas (ouro e bronze claro).
-/// Logo do app: o "R" dourado (o mesmo do ícone).
+/// Logo do app com tratamento azul para acompanhar a identidade visual.
 class RyzenLogo extends StatelessWidget {
   final double size;
   const RyzenLogo({super.key, this.size = 52});
   @override
-  Widget build(BuildContext context) => Image.asset(
-        'assets/img/logo.png',
-        width: size,
-        height: size,
-        filterQuality: FilterQuality.medium,
+  Widget build(BuildContext context) => ColorFiltered(
+        colorFilter: const ColorFilter.mode(Color(0xffa7dcff), BlendMode.modulate),
+        child: Image.asset(
+          'assets/img/logo.png',
+          width: size,
+          height: size,
+          filterQuality: FilterQuality.medium,
+        ),
       );
 }
 
@@ -235,7 +237,7 @@ class GameCard extends StatelessWidget {
                   gradient: LinearGradient(
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
-                    colors: [Color(0x00100c09), Color(0xE6100c09)],
+                    colors: [Color(0x00080b12), Color(0xE6080b12)],
                   ),
                 ),
                 child: Text(item.title,
@@ -260,7 +262,7 @@ class GameCard extends StatelessWidget {
   }
 }
 
-/// Botão: principal = degradê dourado; secundário = painel escuro com borda dourada.
+/// Botão principal ciano; secundário em vidro escuro com contorno azul.
 class NeonButton extends StatelessWidget {
   final String label;
   final IconData icon;
@@ -281,7 +283,7 @@ class NeonButton extends StatelessWidget {
         decoration: BoxDecoration(
           gradient: primary
               ? accentGradient(a)
-              : const LinearGradient(colors: [Color(0xcc2b2118), Color(0x99211911)]),
+              : const LinearGradient(colors: [Color(0xcc20283a), Color(0x99202738)]),
           borderRadius: BorderRadius.circular(24),
           border: Border.all(
               color: selected ? kGoldLight : kGold.withAlpha(primary ? 230 : 120),
