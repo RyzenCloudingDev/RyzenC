@@ -1,17 +1,12 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:flutter_inappwebview/flutter_inappwebview.dart';
-import '../config.dart';
+import 'package:flutter/services.dart';
+import '../gfn/gfn.dart';
 import '../state.dart';
 import '../widgets/common.dart';
 
-/// Entrada da conta Microsoft pelo site do Xbox. Se a pessoa já estiver logada, o site volta
-/// direto para o returnUrl e a tela fecha sozinha; se não, a página de login aparece.
-const String _kLoginUrl = 'https://www.xbox.com/pt-BR/auth/msa?action=logIn'
-    '&returnUrl=https%3A%2F%2Fwww.xbox.com%2Fpt-BR%2Fplay';
-
-/// Tela mostrada ao abrir o app até a pessoa entrar na conta Microsoft. O login fica salvo no
-/// mesmo armazenamento do WebView usado pelos jogos (do modo atual, PC ou Celular), então os
-/// jogos não pedem login de novo.
+/// Entrada da conta NVIDIA (GeForce NOW) por código: a pessoa abre a página da NVIDIA, entra e
+/// confirma o código. O login fica salvo no aparelho e renova sozinho.
 class LoginGate extends StatefulWidget {
   final AppState state;
   const LoginGate({super.key, required this.state});
@@ -20,48 +15,91 @@ class LoginGate extends StatefulWidget {
 }
 
 class _LoginGateState extends State<LoginGate> {
-  InAppWebViewController? _web;
-  bool _showPage = false; // página de login da Microsoft visível
-  bool _done = false;
-  bool _error = false;
+  String _status = 'Verificando sua conta…';
+  String? _error;
+  String? _code;
+  String? _link;
+  Timer? _timer;
+  bool _stopped = false;
 
-  bool _isLoginHost(String h) =>
-      h.contains('login.') || h.contains('microsoftonline') || h.contains('live.com');
-
-  bool _isXboxBack(WebUri u) {
-    final h = u.host.toLowerCase();
-    final xbox = h == 'xbox.com' || h.endsWith('.xbox.com');
-    return xbox && !u.path.toLowerCase().contains('/auth/');
+  @override
+  void initState() {
+    super.initState();
+    Gfn.init();
+    _start();
   }
 
-  void _onUrl(WebUri? u) {
-    if (u == null || _done || !mounted) return;
-    if (_isXboxBack(u)) {
-      _finish();
-      return;
-    }
-    final login = _isLoginHost(u.host.toLowerCase());
-    if (login != _showPage) setState(() => _showPage = login);
+  @override
+  void dispose() {
+    _stopped = true;
+    _timer?.cancel();
+    super.dispose();
   }
 
-  Future<void> _finish() async {
-    _done = true;
-    await widget.state.setLoggedIn(true); // troca esta tela pelo app
+  String _friendly(Object e) {
+    final m = e.toString().replaceFirst('PlatformException', '').trim();
+    return m.length > 180 ? '${m.substring(0, 180)}…' : m;
   }
 
-  void _retry() {
+  Future<void> _start() async {
+    _timer?.cancel();
     setState(() {
-      _error = false;
-      _showPage = false;
+      _error = null;
+      _code = null;
+      _link = null;
+      _status = 'Verificando sua conta…';
     });
-    _web?.loadUrl(urlRequest: URLRequest(url: WebUri(_kLoginUrl)));
+    try {
+      final a = await Gfn.authState();
+      if (a['loggedIn'] == true) {
+        await widget.state.setLoggedIn(true, name: (a['name'] ?? '').toString());
+        return;
+      }
+      setState(() => _status = 'Pedindo o código à NVIDIA…');
+      final c = await Gfn.loginStart().timeout(const Duration(seconds: 30));
+      if (!mounted) return;
+      setState(() {
+        _code = c['userCode'].toString();
+        _link = c['verificationUriComplete'].toString();
+      });
+      _schedule((c['interval'] as num?)?.toInt() ?? 5);
+    } catch (e) {
+      if (mounted) setState(() => _error = _friendly(e));
+    }
+  }
+
+  void _schedule(int sec) {
+    _timer?.cancel();
+    _timer = Timer(Duration(seconds: sec), _poll);
+  }
+
+  Future<void> _poll() async {
+    if (_stopped || !mounted) return;
+    try {
+      final r = await Gfn.loginPoll();
+      final st = (r['status'] ?? '').toString();
+      final iv = (r['interval'] as num?)?.toInt() ?? 5;
+      if (st == 'authorized') {
+        final a = await Gfn.authState();
+        await widget.state.setLoggedIn(true, name: (a['name'] ?? '').toString());
+      } else if (st == 'pending' || st == 'slow_down') {
+        _schedule(iv);
+      } else {
+        if (mounted) {
+          setState(() => _error = st == 'denied'
+              ? 'O login foi recusado na página da NVIDIA.'
+              : 'O código expirou. Toque em “Tentar de novo”.');
+        }
+      }
+    } catch (e) {
+      if (mounted) setState(() => _error = _friendly(e));
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final a = accentOf(context);
     return Scaffold(
-      resizeToAvoidBottomInset: true,
       body: Stack(children: [
         const Positioned.fill(child: GlassBackground()),
         SafeArea(
@@ -76,7 +114,7 @@ class _LoginGateState extends State<LoginGate> {
                     Text('Entre na sua conta',
                         style: TextStyle(color: kInk, fontSize: 22, fontWeight: FontWeight.w900)),
                     SizedBox(height: 2),
-                    Text('Use a conta Microsoft do Xbox. Você só faz isso uma vez.',
+                    Text('Conta NVIDIA do GeForce NOW. Você só faz isso uma vez.',
                         style: TextStyle(color: kInkSoft, fontSize: 13)),
                   ]),
                 ),
@@ -84,89 +122,73 @@ class _LoginGateState extends State<LoginGate> {
             ),
             Expanded(
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(22),
-                  child: Stack(children: [
-                    // O WebView fica sempre montado; só aparece quando está na página de login.
-                    Positioned.fill(
-                      child: IgnorePointer(
-                        ignoring: !_showPage,
-                        child: Opacity(opacity: _showPage ? 1 : 0, child: _webView()),
-                      ),
-                    ),
-                    if (!_showPage)
-                      Positioned.fill(
-                        child: Panel(
-                          child: Center(
-                            child: _error
-                                ? Column(mainAxisSize: MainAxisSize.min, children: [
-                                    const Icon(Icons.wifi_off, color: kGold, size: 40),
-                                    const SizedBox(height: 12),
-                                    const Text('Não foi possível abrir o login.',
-                                        style: TextStyle(color: kInk, fontSize: 15)),
-                                    const SizedBox(height: 16),
-                                    NeonButton(
-                                        label: 'Tentar de novo',
-                                        icon: Icons.refresh,
-                                        primary: true,
-                                        onTap: _retry),
-                                  ])
-                                : Column(mainAxisSize: MainAxisSize.min, children: [
-                                    CircularProgressIndicator(color: a),
-                                    const SizedBox(height: 16),
-                                    const Text('Verificando sua conta…',
-                                        style: TextStyle(color: kInkSoft, fontSize: 14)),
+                padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                child: Panel(
+                  child: Center(
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.all(24),
+                      child: _error != null
+                          ? Column(mainAxisSize: MainAxisSize.min, children: [
+                              const Icon(Icons.error_outline, color: kGold, size: 40),
+                              const SizedBox(height: 12),
+                              Text(_error!,
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(color: kInk, fontSize: 14)),
+                              const SizedBox(height: 16),
+                              NeonButton(label: 'Tentar de novo', icon: Icons.refresh, primary: true, onTap: _start),
+                            ])
+                          : _code != null
+                              ? Column(mainAxisSize: MainAxisSize.min, children: [
+                                  const Text('1. Abra a página da NVIDIA e entre na sua conta',
+                                      textAlign: TextAlign.center,
+                                      style: TextStyle(color: kInk, fontSize: 15)),
+                                  const SizedBox(height: 12),
+                                  NeonButton(
+                                      label: 'Abrir página de login',
+                                      icon: Icons.open_in_new,
+                                      primary: true,
+                                      onTap: () => Gfn.openUrl(_link!)),
+                                  const SizedBox(height: 22),
+                                  const Text('2. Confirme que o código é este',
+                                      style: TextStyle(color: kInk, fontSize: 15)),
+                                  const SizedBox(height: 10),
+                                  GestureDetector(
+                                    onTap: () {
+                                      Clipboard.setData(ClipboardData(text: _code!));
+                                      ScaffoldMessenger.of(context).showSnackBar(
+                                          const SnackBar(content: Text('Código copiado')));
+                                    },
+                                    child: Text(_code!,
+                                        style: TextStyle(
+                                            color: a,
+                                            fontSize: 34,
+                                            letterSpacing: 4,
+                                            fontWeight: FontWeight.w900)),
+                                  ),
+                                  const SizedBox(height: 18),
+                                  Row(mainAxisSize: MainAxisSize.min, children: [
+                                    SizedBox(
+                                        width: 14,
+                                        height: 14,
+                                        child: CircularProgressIndicator(strokeWidth: 2, color: a)),
+                                    const SizedBox(width: 10),
+                                    const Text('Esperando você entrar…',
+                                        style: TextStyle(color: kInkSoft, fontSize: 13)),
                                   ]),
-                          ),
-                        ),
-                      ),
-                  ]),
+                                ])
+                              : Column(mainAxisSize: MainAxisSize.min, children: [
+                                  CircularProgressIndicator(color: a),
+                                  const SizedBox(height: 16),
+                                  Text(_status, style: const TextStyle(color: kInk, fontSize: 14)),
+                                ]),
+                    ),
+                  ),
                 ),
               ),
-            ),
-            TextButton(
-              onPressed: widget.state.skipLogin,
-              child: const Text('Entrar depois', style: TextStyle(color: kInkSoft)),
             ),
           ]),
         ),
       ]),
-    );
-  }
-
-  Widget _webView() {
-    return InAppWebView(
-      initialUrlRequest: URLRequest(url: WebUri(_kLoginUrl)),
-      initialSettings: InAppWebViewSettings(
-        javaScriptEnabled: true,
-        domStorageEnabled: true,
-        databaseEnabled: true,
-        thirdPartyCookiesEnabled: true,
-        useShouldOverrideUrlLoading: true,
-        supportMultipleWindows: false,
-        supportZoom: false,
-        // Mesmo navegador dos jogos, para o site do Xbox aceitar a sessão.
-        userAgent: kUaDesktop,
-      ),
-      onWebViewCreated: (c) => _web = c,
-      onLoadStart: (c, u) => _onUrl(u),
-      onLoadStop: (c, u) => _onUrl(u),
-      onUpdateVisitedHistory: (c, u, _) => _onUrl(u),
-      onReceivedError: (c, req, err) {
-        if (req.isForMainFrame == true && !_done && mounted) {
-          setState(() {
-            _error = true;
-            _showPage = false;
-          });
-        }
-      },
-      // Ignora links de outros apps (ms-xbl://, intent://...) que dariam erro.
-      shouldOverrideUrlLoading: (c, action) async {
-        final s = action.request.url?.scheme ?? '';
-        const ok = ['http', 'https', 'about', 'data', 'blob'];
-        return ok.contains(s) ? NavigationActionPolicy.ALLOW : NavigationActionPolicy.CANCEL;
-      },
     );
   }
 }

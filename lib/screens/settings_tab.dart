@@ -1,8 +1,5 @@
-import 'dart:io';
 import 'package:flutter/material.dart';
-import 'package:flutter_inappwebview/flutter_inappwebview.dart';
-import '../engine/engine.dart';
-import '../engine/engine_titles.dart';
+import '../gfn/gfn.dart';
 import '../state.dart';
 import '../widgets/common.dart';
 
@@ -48,32 +45,6 @@ class SettingsTab extends StatelessWidget {
     );
   }
 
-  // PC e Celular têm pastas de dados separadas (login, cookies, preferências do site). A pasta do
-  // WebView só pode ser escolhida na abertura do app, então trocar de modo fecha o app.
-  static const _modeNames = ['PC', 'Celular', 'Controle'];
-
-  Future<void> _switchMode(BuildContext context, int mode) async {
-    if (state.gameMode == mode) return;
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: const Color(0xff1d1511),
-        title: const Text('Trocar de modo?'),
-        content: Text(
-            'O modo ${_modeNames[mode]} usa dados separados dos outros (login, jogo e preferências do site), '
-            'para nada se misturar. Para trocar, o app vai fechar. Abra de novo em seguida.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
-          TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Trocar e fechar')),
-        ],
-      ),
-    );
-    if (ok != true) return;
-    await state.setGameMode(mode);
-    await Future.delayed(const Duration(milliseconds: 300));
-    exit(0);
-  }
-
   Widget _sw(BuildContext c, bool v, ValueChanged<bool> f) {
     final a = accentOf(c);
     return Switch(
@@ -89,6 +60,7 @@ class SettingsTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final a = accentOf(context);
+    final div = Divider(color: kInkSoft.withAlpha(50));
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
       child: Panel(
@@ -102,26 +74,70 @@ class SettingsTab extends StatelessWidget {
               _choice(context, 'Esq.', state.landscapeMode == 1, () => state.setLandscapeMode(1)),
               _choice(context, 'Dir.', state.landscapeMode == 2, () => state.setLandscapeMode(2)),
             ]),
-            sub: 'Lado da horizontal ao abrir jogos e apps',
+            sub: 'Lado da horizontal ao abrir jogos',
           ),
-          Divider(color: kInkSoft.withAlpha(50)),
+          div,
           _row(
-            'Site no modo',
+            'Resolução',
             Row(children: [
-              for (var i = 0; i < _modeNames.length; i++)
-                _choice(context, _modeNames[i], state.gameMode == i, () => _switchMode(context, i)),
+              for (var i = 0; i < kResolutions.length; i++)
+                _choice(context, kResolutions[i], state.resolution == i, () => state.setResolution(i)),
             ]),
-            sub: 'PC: motor nativo, teclado e mouse direto no jogo. Celular: só toque. Controle: controle Bluetooth/USB, como no xCloud oficial. '
-                'Cada modo tem login e dados separados; trocar fecha o app',
+            sub: 'Vale na próxima vez que abrir um jogo',
           ),
-          Divider(color: kInkSoft.withAlpha(50)),
-          if (!state.padMode) ...[
+          div,
           _row(
-            'Mouse no modo PC',
-            _sw(context, state.pcMouse, state.setPcMouse),
-            sub: 'Faz o jogo usar o mouse dele. Desliga o toque do site no modo PC (use o modo Celular para tocar). Vale ao abrir o jogo.',
+            'Quadros por segundo',
+            Row(children: [
+              for (final f in kFpsOptions) _choice(context, '$f', state.fps == f, () => state.setFps(f)),
+            ]),
           ),
-          Divider(color: kInkSoft.withAlpha(50)),
+          div,
+          _row(
+            'Taxa de dados',
+            Row(children: [
+              for (final b in kBitrates) _choice(context, '$b', state.bitrate == b, () => state.setBitrate(b)),
+            ]),
+            sub: 'Mbps máximos. Use menos se a rede oscilar',
+          ),
+          div,
+          _row(
+            'Codec de vídeo',
+            Row(children: [
+              for (final c in kCodecs) _choice(context, c, state.codec == c, () => state.setCodec(c)),
+            ]),
+            sub: 'H264 funciona em todos os aparelhos. H265 e AV1 só se o seu celular decodificar por hardware',
+          ),
+          div,
+          _row(
+            'Nitidez',
+            Row(children: [
+              _choice(context, 'Desl.', state.sharp == 0, () => state.setSharp(0)),
+              _choice(context, 'Leve', state.sharp == 1, () => state.setSharp(1)),
+              _choice(context, 'Média', state.sharp == 2, () => state.setSharp(2)),
+              _choice(context, 'Forte', state.sharp == 3, () => state.setSharp(3)),
+            ]),
+            sub: 'Afiamento adaptativo (CAS) da imagem. Se pesar ou travar, use Leve ou desligue',
+          ),
+          div,
+          _row(
+            'Preencher a tela',
+            _sw(context, state.fill, state.setFill),
+            sub: 'O vídeo preenche a tela toda e corta as bordas, sem barras pretas',
+          ),
+          div,
+          _row(
+            'Controle na tela',
+            _sw(context, state.vpad, state.setVpad),
+            sub: 'Analógicos, ABXY e gatilhos virtuais. Também dá para ligar e desligar no menu do jogo',
+          ),
+          div,
+          _row(
+            'Toque como mouse',
+            _sw(context, state.touchMouse, state.setTouchMouse),
+            sub: 'Arraste para mover, toque para clicar, segure para o botão direito',
+          ),
+          div,
           _row(
             'Sensibilidade do mouse',
             SizedBox(
@@ -141,55 +157,18 @@ class SettingsTab extends StatelessWidget {
                     style: const TextStyle(color: kInk, fontWeight: FontWeight.w800)),
               ]),
             ),
-            sub: 'Modo PC. Vale na hora, até com o jogo aberto',
+            sub: 'Mouse físico. Vale na próxima vez que abrir um jogo',
           ),
-          Divider(color: kInkSoft.withAlpha(50)),
+          div,
           _row(
-            'Captura nativa do mouse',
-            _sw(context, state.nativeMouse, state.setNativeMouse),
-            sub: 'O mouse não trava mais na borda da tela. Se o mouse parar de responder no jogo, desligue.',
-          ),
-          Divider(color: kInkSoft.withAlpha(50)),
-          ],
-          _row(
-            'Qualidade FSR',
-            _sw(context, state.fsr, state.setFsr),
-            sub: 'AMD FSR 1.0: amplia e deixa a imagem do stream mais nítida',
-          ),
-          Divider(color: kInkSoft.withAlpha(50)),
-          _row(
-            'Nitidez',
-            Row(children: [
-              _choice(context, 'Desl.', state.sharp == 0, () => state.setSharp(0)),
-              _choice(context, 'Leve', state.sharp == 1, () => state.setSharp(1)),
-              _choice(context, 'Média', state.sharp == 2, () => state.setSharp(2)),
-              _choice(context, 'Forte', state.sharp == 3, () => state.setSharp(3)),
-            ]),
-            sub: 'Se a imagem ficar pesada ou travar, use Leve ou desligue',
-          ),
-          Divider(color: kInkSoft.withAlpha(50)),
-          _row(
-            'Esticar tela',
-            _sw(context, state.stretch, state.setStretch),
-            sub: 'O vídeo preenche a tela toda, sem barras pretas',
-          ),
-          Divider(color: kInkSoft.withAlpha(50)),
-          _row(
-            'Contas e login',
-            _choice(context, 'Sair de tudo', false, () async {
-              // modo PC: apaga também o login salvo no motor
-              if (state.gameMode == 0) {
-                try {
-                  await Engine.logout();
-                } catch (_) {}
-                EngineTitles.clear();
-              }
-              await CookieManager.instance().deleteAllCookies();
-              // o site do Xbox também guarda a sessão no armazenamento local
-              await WebStorageManager.instance().deleteAllData();
+            state.userName.isEmpty ? 'Conta NVIDIA' : 'Conta NVIDIA · ${state.userName}',
+            _choice(context, 'Sair', false, () async {
+              try {
+                await Gfn.logout();
+              } catch (_) {}
               await state.setLoggedIn(false); // volta para a tela de login
             }),
-            sub: 'Apaga o login do modo atual (PC e Celular têm logins separados)',
+            sub: 'Apaga o login salvo neste aparelho',
           ),
         ]),
       ),

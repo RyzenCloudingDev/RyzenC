@@ -2,20 +2,15 @@ import 'package:flutter/material.dart';
 import '../models.dart';
 import '../state.dart';
 import '../widgets/common.dart';
-import '../engine/engine_titles.dart';
-import 'cloud_player.dart';
-import 'engine_player.dart';
+import 'gfn_player.dart';
 
 void openCloud(BuildContext context, AppState s, CloudItem g) {
-  // Modo PC: jogos do xCloud abrem pelo motor do XStreaming (teclado e mouse nativos).
-  // Apps e links sem productId continuam no navegador, como nos outros modos.
-  final pid = g.isApp ? null : EngineTitles.productId(g.url);
-  if (s.gameMode == 0 && pid != null) {
-    Navigator.of(context).push(MaterialPageRoute(
-        builder: (_) => EnginePlayer(item: g, state: s, productId: pid)));
+  if (g.appId == '0') {
+    ScaffoldMessenger.of(context)
+        .showSnackBar(const SnackBar(content: Text('O catálogo ainda está carregando. Tente em instantes.')));
     return;
   }
-  Navigator.of(context).push(MaterialPageRoute(builder: (_) => CloudPlayer(item: g, state: s)));
+  Navigator.of(context).push(MaterialPageRoute(builder: (_) => GfnPlayer(item: g, state: s)));
 }
 
 void showDetails(BuildContext context, AppState s, CloudItem g) {

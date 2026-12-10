@@ -43,7 +43,7 @@ class LibraryTab extends StatelessWidget {
           },
         ),
       ),
-      // total de jogos do catálogo do xCloud (arraste a grade para baixo para atualizar)
+      // total de jogos do catálogo do GeForce NOW (arraste a grade para baixo para atualizar)
       Padding(
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
         child: Row(children: [
