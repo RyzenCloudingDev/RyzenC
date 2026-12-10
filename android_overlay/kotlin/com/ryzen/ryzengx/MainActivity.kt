@@ -45,6 +45,8 @@ class MainActivity : FlutterActivity() {
     // controle: físico + virtual (tela)
     private var hwButtons = 0
     private var hwLt = 0; private var hwRt = 0
+    private var digLt = 0; private var digRt = 0 // L2/R2 digitais (controles que mandam tecla)
+    private val trigRest = HashMap<Long, Float>() // repouso calibrado de cada gatilho analógico
     private var hwLx = 0; private var hwLy = 0; private var hwRx = 0; private var hwRy = 0
     private var vButtons = 0
     private var vLt = 0; private var vRt = 0
@@ -165,6 +167,7 @@ class MainActivity : FlutterActivity() {
 
     private fun resetInput() {
         held.clear(); hwButtons = 0; hwLt = 0; hwRt = 0; hwLx = 0; hwLy = 0; hwRx = 0; hwRy = 0
+        digLt = 0; digRt = 0; trigRest.clear()
         vButtons = 0; vLt = 0; vRt = 0; vLx = 0; vLy = 0; vRx = 0; vRy = 0; mouseButtons = 0
         mouseAccX = 0f; mouseAccY = 0f
     }
@@ -177,6 +180,7 @@ class MainActivity : FlutterActivity() {
             mouseButtons = 0
         }
         hwButtons = 0; hwLt = 0; hwRt = 0; hwLx = 0; hwLy = 0; hwRx = 0; hwRy = 0
+        digLt = 0; digRt = 0
         padFlush()
     }
 
@@ -206,14 +210,20 @@ class MainActivity : FlutterActivity() {
                 return true
             }
             if (!keysGate) return super.dispatchKeyEvent(e)
+            if (e.keyCode == KeyEvent.KEYCODE_BUTTON_L2 || e.keyCode == KeyEvent.KEYCODE_BUTTON_R2) {
+                if (e.repeatCount == 0) {
+                    val v = if (down) 255 else 0
+                    if (e.keyCode == KeyEvent.KEYCODE_BUTTON_L2) digLt = v else digRt = v
+                    padFlush()
+                }
+                return true
+            }
             val bit = padBit(e.keyCode)
             if (bit == 0) return super.dispatchKeyEvent(e)
             hwButtons = if (down) hwButtons or bit else hwButtons and bit.inv()
             if (down && (hwButtons and (GfnInput.START or GfnInput.BACK)) == (GfnInput.START or GfnInput.BACK)) {
                 hwButtons = 0; padFlush(); channel?.invokeMethod("menu", null); return true
             }
-            if (e.keyCode == KeyEvent.KEYCODE_BUTTON_L2) hwLt = if (down) 255 else 0
-            if (e.keyCode == KeyEvent.KEYCODE_BUTTON_R2) hwRt = if (down) 255 else 0
             padFlush()
             return true
         }
@@ -272,10 +282,22 @@ class MainActivity : FlutterActivity() {
         val dev = ev.device
         fun has(a: Int) = dev?.getMotionRange(a, ev.source) != null
         fun dz(v: Float) = if (Math.abs(v) < 0.1f) 0f else v.coerceIn(-1f, 1f)
+        // Gatilho analógico -> 0..255. O repouso é o menor valor já visto naquele eixo: uns controles
+        // repousam em -1, outros em 0, e o Android às vezes informa 0 antes do 1º evento real. Converter
+        // pela faixa (-1..1 -> 0..1) deixava o gatilho "meio apertado" (≈127) em repouso, e o jogo clicava sozinho.
+        // Zona morta de 12% para o ruído de gatilho novo/sensível não virar clique.
         fun trig(a: Int): Int {
+            val d = dev ?: return 0
+            val range = d.getMotionRange(a, ev.source) ?: return 0
             val v = ev.getAxisValue(a)
-            val min = dev?.getMotionRange(a, ev.source)?.min ?: 0f
-            return ((if (min < 0f) (v + 1f) / 2f else v).coerceIn(0f, 1f) * 255).toInt()
+            val key = (d.id.toLong() shl 8) or a.toLong()
+            val rest = minOf(trigRest[key] ?: v, v)
+            trigRest[key] = rest
+            val span = range.max - rest
+            if (span < 0.2f) return 0
+            val n = ((v - rest) / span).coerceIn(0f, 1f)
+            if (n < 0.12f) return 0
+            return (((n - 0.12f) / 0.88f) * 255f).toInt().coerceIn(0, 255)
         }
         hwLx = (dz(ev.getAxisValue(MotionEvent.AXIS_X)) * 32767).toInt()
         hwLy = (-dz(ev.getAxisValue(MotionEvent.AXIS_Y)) * 32767).toInt() // XInput: cima positivo
@@ -283,10 +305,8 @@ class MainActivity : FlutterActivity() {
         if (newStyle) {
             hwRx = (dz(ev.getAxisValue(MotionEvent.AXIS_Z)) * 32767).toInt()
             hwRy = (-dz(ev.getAxisValue(MotionEvent.AXIS_RZ)) * 32767).toInt()
-            val l = maxOf(if (has(MotionEvent.AXIS_LTRIGGER)) trig(MotionEvent.AXIS_LTRIGGER) else 0, if (has(MotionEvent.AXIS_BRAKE)) trig(MotionEvent.AXIS_BRAKE) else 0)
-            val r = maxOf(if (has(MotionEvent.AXIS_RTRIGGER)) trig(MotionEvent.AXIS_RTRIGGER) else 0, if (has(MotionEvent.AXIS_GAS)) trig(MotionEvent.AXIS_GAS) else 0)
-            if (l > 0 || hwLt != 255) hwLt = l
-            if (r > 0 || hwRt != 255) hwRt = r
+            hwLt = maxOf(trig(MotionEvent.AXIS_LTRIGGER), trig(MotionEvent.AXIS_BRAKE))
+            hwRt = maxOf(trig(MotionEvent.AXIS_RTRIGGER), trig(MotionEvent.AXIS_GAS))
         } else {
             val rx = has(MotionEvent.AXIS_RX) && has(MotionEvent.AXIS_RY)
             hwRx = (dz(ev.getAxisValue(if (rx) MotionEvent.AXIS_RX else MotionEvent.AXIS_Z)) * 32767).toInt()
@@ -306,7 +326,7 @@ class MainActivity : FlutterActivity() {
         if (!streaming) return
         fun pick(a: Int, b: Int) = if (a != 0) a else b
         engine.pad(
-            hwButtons or vButtons, maxOf(hwLt, vLt), maxOf(hwRt, vRt),
+            hwButtons or vButtons, maxOf(hwLt, digLt, vLt), maxOf(hwRt, digRt, vRt),
             pick(hwLx, vLx), pick(hwLy, vLy), pick(hwRx, vRx), pick(hwRy, vRy),
         )
     }
