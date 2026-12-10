@@ -29,6 +29,7 @@ class _GfnPlayerState extends State<GfnPlayer> {
   final DateTime _t0 = DateTime.now();
   StreamSubscription<GfnEvent>? _sub;
   StreamSubscription<void>? _menuSub;
+  StreamSubscription<bool>? _pipSub;
   MethodChannel? _viewCh;
 
   String _status = 'Verificando sua conta…';
@@ -37,6 +38,7 @@ class _GfnPlayerState extends State<GfnPlayer> {
   bool _connected = false;
   bool _menu = false;
   bool _showStats = false;
+  bool _pip = false; // jogo na janela flutuante: só o vídeo, sem controles
   int _sel = 0;
   Map<String, dynamic> _stats = const {};
 
@@ -55,6 +57,9 @@ class _GfnPlayerState extends State<GfnPlayer> {
     Gfn.init();
     _sub = Gfn.events.listen(_onEvent);
     _menuSub = Gfn.menu.listen((_) => mounted ? _setMenu(!_menu) : null);
+    _pipSub = Gfn.pip.listen((v) {
+      if (mounted) setState(() => _pip = v);
+    });
     Gfn.start(_s.sessionArgs(widget.item)).catchError((e) => _fail(e));
   }
 
@@ -62,6 +67,7 @@ class _GfnPlayerState extends State<GfnPlayer> {
   void dispose() {
     _sub?.cancel();
     _menuSub?.cancel();
+    _pipSub?.cancel();
     Gfn.stop().catchError((_) {});
     WakelockPlus.disable();
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
@@ -232,8 +238,8 @@ class _GfnPlayerState extends State<GfnPlayer> {
           backgroundColor: Colors.black,
           body: Stack(children: [
             Positioned.fill(child: _video()),
-            if (ready && !_menu && _s.touchMouse && !(_fortnite && _s.vpad)) _touchMouse(),
-            if (ready && !_menu && _s.vpad)
+            if (ready && !_pip && !_menu && _s.touchMouse && !(_fortnite && _s.vpad)) _touchMouse(),
+            if (ready && !_pip && !_menu && _s.vpad)
               Positioned.fill(child: _fortnite ? const FortnitePad() : const VirtualPad()),
             Positioned.fill(
               child: AnimatedSwitcher(
@@ -255,8 +261,9 @@ class _GfnPlayerState extends State<GfnPlayer> {
                       ),
               ),
             ),
-            if (_showStats && ready) _statsBox(),
-            Positioned(
+            if (_showStats && ready && !_pip) _statsBox(),
+            if (!_pip)
+              Positioned(
               top: 6,
               left: 6,
               child: SafeArea(
@@ -271,7 +278,7 @@ class _GfnPlayerState extends State<GfnPlayer> {
                 ),
               ),
             ),
-            if (_menu) _menuOverlay(),
+            if (_menu && !_pip) _menuOverlay(),
           ]),
         ),
       ),
