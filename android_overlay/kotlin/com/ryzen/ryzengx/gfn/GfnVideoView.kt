@@ -13,6 +13,7 @@ import io.flutter.plugin.common.StandardMessageCodec
 import io.flutter.plugin.platform.PlatformView
 import io.flutter.plugin.platform.PlatformViewFactory
 import org.webrtc.EglBase
+import org.webrtc.EglRenderer
 import org.webrtc.RendererCommon
 import org.webrtc.SurfaceViewRenderer
 import kotlin.math.roundToInt
@@ -21,19 +22,50 @@ object GfnHolder { var engine: GfnEngine? = null }
 
 private fun amountOf(level: Int) = when (level) { 1 -> 0.35f; 2 -> 0.6f; 3 -> 0.9f; else -> 0f }
 
+/** SurfaceViewRenderer que permite desenhar o quadro inteiro esticado (sem recorte) na view. */
+private class StretchRenderer(ctx: Context) : SurfaceViewRenderer(ctx) {
+    /** proporção do quadro (largura/altura) quando esticar está ligado; 0 = comportamento normal */
+    @Volatile var stretchAspect = 0f
+
+    private val egl: Any? = runCatching {
+        SurfaceViewRenderer::class.java.getDeclaredField("eglRenderer").apply { isAccessible = true }.get(this)
+    }.getOrNull()
+    private val setAspect = runCatching {
+        EglRenderer::class.java.getMethod("setLayoutAspectRatio", Float::class.javaPrimitiveType)
+    }.getOrNull()
+
+    /** false se a biblioteca não permitiu (aí o esticar cai no modo de preencher com corte). */
+    val canStretch: Boolean get() = egl != null && setAspect != null
+
+    override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
+        super.onLayout(changed, left, top, right, bottom)
+        push()
+    }
+
+    fun push() {
+        val e = egl ?: return
+        val m = setAspect ?: return
+        val aspect = if (stretchAspect > 0f) stretchAspect
+        else if (width > 0 && height > 0) width.toFloat() / height else return
+        runCatching { m.invoke(e, aspect) }
+    }
+}
+
 /**
  * Vídeo do jogo. O Flutter força a view nativa a ocupar a tela inteira, e nesse caso o
  * SurfaceViewRenderer ignora o SCALE_ASPECT_FIT: o EglRenderer recorta o quadro para a proporção
  * da view, e o jogo aparece ampliado. Por isso o renderer fica dentro de um FrameLayout preto e
  * nós mesmos damos a ele o tamanho certo:
- *  - preencher desligado: retângulo centralizado com a proporção do stream (barras pretas, sem corte);
- *  - preencher ligado: tela inteira, recortando as bordas sem esticar.
+ *  - esticar desligado: retângulo centralizado com a proporção do stream (barras pretas, sem corte);
+ *  - esticar ligado: tela inteira, com o quadro todo esticado para preencher (sem barras e sem corte,
+ *    só com uma leve deformação). O SurfaceViewRenderer recorta o quadro pela proporção da view; aqui
+ *    mandamos o EglRenderer usar a proporção do próprio quadro, e aí ele desenha o quadro inteiro.
  */
 class GfnVideoView(ctx: Context, messenger: BinaryMessenger, id: Int, args: Map<*, *>?) :
     PlatformView, MethodChannel.MethodCallHandler, RendererCommon.RendererEvents {
     private val engine = GfnHolder.engine!!
     private val container = FrameLayout(ctx).apply { setBackgroundColor(Color.BLACK) }
-    private val renderer = SurfaceViewRenderer(ctx)
+    private val renderer = StretchRenderer(ctx)
     private val drawer = SharpenDrawer(amountOf((args?.get("sharp") as? Number)?.toInt() ?: 2))
     private val channel = MethodChannel(messenger, "ryzen/gfn_view_$id")
 
@@ -80,6 +112,8 @@ class GfnVideoView(ctx: Context, messenger: BinaryMessenger, id: Int, args: Map<
             if (frameAspect > viewAspect) cw to (cw / frameAspect).roundToInt()
             else (ch * frameAspect).roundToInt() to ch
         }
+        renderer.stretchAspect = if (fill && frameW > 0 && frameH > 0) frameW.toFloat() / frameH else 0f
+        renderer.push()
         val lp = renderer.layoutParams as FrameLayout.LayoutParams
         if (lp.width != w || lp.height != h) {
             lp.width = w
