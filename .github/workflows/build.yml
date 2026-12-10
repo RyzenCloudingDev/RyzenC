@@ -39,19 +39,9 @@ jobs:
           python3 tool/apply_android.py
           flutter pub get
 
-      - name: Espelho do Maven Central (evita erro 429 nos runners do GitHub)
+      - name: Mais tentativas do Gradle nos downloads (erro 429 do Maven Central)
         run: |
-          mkdir -p ~/.gradle/init.d
-          cat > ~/.gradle/init.d/mirror.gradle <<'EOF'
-          def mirror = "https://maven-central.storage-download.googleapis.com/maven2/"
-          beforeSettings { s ->
-            s.pluginManagement.repositories { maven { url mirror } }
-          }
-          allprojects {
-            buildscript.repositories { maven { url mirror } }
-            repositories { maven { url mirror } }
-          }
-          EOF
+          mkdir -p ~/.gradle
           cat >> ~/.gradle/gradle.properties <<'EOF'
           systemProp.org.gradle.internal.repository.max.tentatives=6
           systemProp.org.gradle.internal.repository.initial.backoff=3000
