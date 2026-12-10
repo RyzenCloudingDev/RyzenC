@@ -245,12 +245,12 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Com "preencher a tela" num celular comprido (20:9, 19,5:9...), pede o modo 21:9 que a NVIDIA oferece
-  /// (2560x1080 no 1080p, 1680x720 no 720p) em vez de 16:9, para o preenchimento cortar quase nada.
+  /// Num celular comprido (20:9, 19,5:9...), pede o modo 21:9 que a NVIDIA oferece
+  /// (2560x1080 no 1080p, 1680x720 no 720p) em vez de 16:9. Vale com ou sem "preencher a tela":
+  /// sem preencher, a imagem aparece inteira (sem corte) com barras finas; preenchendo, corta pouco.
   /// A NVIDIA só aceita resoluções da lista dela, então não dá para pedir a medida exata da tela.
   int _streamWidth(int height) {
     final base = height == 720 ? 1280 : 1920;
-    if (!fill) return base;
     try {
       final views = WidgetsBinding.instance.platformDispatcher.views;
       if (views.isEmpty) return base;
