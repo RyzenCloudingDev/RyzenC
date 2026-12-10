@@ -124,7 +124,7 @@ class SettingsTab extends StatelessWidget {
           _row(
             'Preencher a tela',
             _sw(context, state.fill, state.setFill),
-            sub: 'O vídeo preenche a tela toda e corta as bordas, sem barras pretas',
+            sub: 'Ligado: preenche a tela toda e corta as bordas (parece zoom). Desligado: mostra a imagem inteira, com barras pretas finas',
           ),
           div,
           _row(
