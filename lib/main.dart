@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'screens/details.dart';
-import 'screens/engine_login_gate.dart';
 import 'screens/home_tab.dart';
 import 'screens/library_tab.dart';
 import 'screens/login_gate.dart';
@@ -21,7 +20,7 @@ Future<void> main() async {
   ));
   final state = AppState();
   await state.load();
-  state.refreshCatalog(); // baixa o catálogo do xCloud em segundo plano
+  state.refreshCatalog(); // baixa o catálogo do GeForce NOW em segundo plano
   runApp(RyzenApp(state: state));
 }
 
@@ -46,13 +45,8 @@ class RyzenApp extends StatelessWidget {
             contentTextStyle: TextStyle(color: kInk),
           ),
         ),
-        // Pede o login da Microsoft ao abrir o app, para os jogos não pedirem depois.
-        home: (state.loggedIn || state.loginSkipped)
-            ? Shell(state: state)
-            // modo PC: login do motor (XAL); Celular e Controle: login do site do Xbox
-            : state.gameMode == 0
-                ? EngineLoginGate(state: state)
-                : LoginGate(state: state),
+        // Pede o login da NVIDIA ao abrir o app, para os jogos não pedirem depois.
+        home: state.loggedIn ? Shell(state: state) : LoginGate(state: state),
       ),
     );
   }
