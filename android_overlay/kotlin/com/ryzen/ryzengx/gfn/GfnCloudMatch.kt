@@ -139,26 +139,28 @@ class GfnCloudMatch(private val auth: GfnAuth) {
                 val raw = r.body?.string().orEmpty()
                 val o = try { JSONObject(raw) } catch (_: Throwable) { JSONObject() }
                 val code = o.optJSONObject("requestStatus")?.optInt("statusCode", -1) ?: -1
-                if (r.code == 401 || r.code == 403) {
+                val status = o.optJSONObject("requestStatus")
+                val desc = status?.optString("statusDescription").orEmpty()
+                // limite de sessões: a NVIDIA responde isso até com HTTP 403, então vem antes do teste de login
+                val conflict = code == 11 || desc.uppercase().contains("SESSION_LIMIT")
+                if (conflict && attempt == 0) {
+                    attempt++
+                    stopAllActive(a)
+                    Thread.sleep(2000) // dá tempo de o servidor liberar a vaga
+                    return@use
+                }
+                if ((r.code == 401 || r.code == 403) && !conflict) {
                     if (!refreshed) {
                         // uma tentativa com token renovado à força antes de desistir
                         refreshed = true
                         a = auth.ensureFresh(force = true)
                         return@use
                     }
-                    val d = o.optJSONObject("requestStatus")?.optString("statusDescription").orEmpty()
-                        .ifEmpty { raw.replace(Regex("\\s+"), " ").take(120) }
+                    val d = desc.ifEmpty { raw.replace(Regex("\\s+"), " ").take(120) }
                     throw GfnException(
                         "auth",
                         "A NVIDIA recusou o login (HTTP ${r.code})" + (if (d.isNotEmpty()) " [$d]" else "") + ". Entre de novo.",
                     )
-                }
-                val conflict = code == 11 ||
-                    o.optJSONObject("requestStatus")?.optString("statusDescription").orEmpty().uppercase().contains("SESSION_LIMIT")
-                if (conflict && attempt == 0) {
-                    attempt++
-                    stopAllActive(a)
-                    return@use
                 }
                 if (!r.isSuccessful || code != 1) {
                     val d = o.optJSONObject("requestStatus")?.optString("statusDescription").orEmpty()
