@@ -1,11 +1,17 @@
 package com.ryzen.ryzengx
 
+import android.annotation.SuppressLint
 import android.app.PictureInPictureParams
+import android.bluetooth.BluetoothManager
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.content.res.Configuration
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.net.Uri
+import android.os.BatteryManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -34,6 +40,7 @@ import java.util.concurrent.Executors
  * Activity do Ryzen: ponte Flutter <-> motor GeForce NOW (Kotlin) e captura de teclado, mouse e controle
  * durante o jogo. Tudo vai direto ao servidor pelo canal de entrada do WebRTC.
  */
+@SuppressLint("NewApi", "MissingPermission")
 class MainActivity : FlutterActivity() {
     private val ui = Handler(Looper.getMainLooper())
     private val io = Executors.newCachedThreadPool()
@@ -101,6 +108,7 @@ class MainActivity : FlutterActivity() {
                         result.success(true)
                     } catch (e: Throwable) { result.success(false) }
                 }
+                "status" -> result.success(deviceStatus())
                 "accountsList" -> async { accounts.list() }
                 "accountLinkStart" -> async { accounts.startLink(call.argument<String>("provider") ?: "") }
                 "accountLinkPoll" -> async { accounts.pollLink() }
@@ -155,6 +163,34 @@ class MainActivity : FlutterActivity() {
                 else -> result.notImplemented()
             }
         }
+    }
+
+    // ---------- estado do aparelho (barra do topo: bateria, rede, bluetooth) ----------
+    private fun deviceStatus(): String {
+        val o = JSONObject()
+        runCatching {
+            val i = registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+            val lvl = i?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
+            val scale = i?.getIntExtra(BatteryManager.EXTRA_SCALE, 100) ?: 100
+            val st = i?.getIntExtra(BatteryManager.EXTRA_STATUS, -1) ?: -1
+            o.put("battery", if (lvl >= 0 && scale > 0) lvl * 100 / scale else -1)
+            o.put("charging", st == BatteryManager.BATTERY_STATUS_CHARGING || st == BatteryManager.BATTERY_STATUS_FULL)
+        }
+        runCatching {
+            val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+            val caps = cm.getNetworkCapabilities(cm.activeNetwork)
+            o.put("net", when {
+                caps == null -> "none"
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) || caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> "wifi"
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> "mobile"
+                else -> "other"
+            })
+        }
+        runCatching {
+            val bt = (getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager).adapter
+            o.put("bt", bt != null && bt.isEnabled)
+        }
+        return o.toString()
     }
 
     // ---------- ciclo ----------
