@@ -27,6 +27,7 @@ class AppState extends ChangeNotifier {
   int fps = 60;
   int bitrate = 30; // Mbps
   String codec = 'H264';
+  String region = 'auto'; // 'auto' = melhor ping e menor fila; ou o id da zona (ex.: NP-AMS-04)
   // Controles
   bool vpad = true; // controle virtual na tela
   bool touchMouse = true; // toque como mouse
@@ -79,6 +80,7 @@ class AppState extends ChangeNotifier {
     fps = kFpsOptions.contains(_p.getInt('gfn_fps')) ? _p.getInt('gfn_fps')! : 60;
     bitrate = kBitrates.contains(_p.getInt('gfn_br')) ? _p.getInt('gfn_br')! : 30;
     codec = kCodecs.contains(_p.getString('gfn_codec')) ? _p.getString('gfn_codec')! : 'H264';
+    region = _p.getString('gfn_region') ?? 'auto';
     vpad = _p.getBool('vpad') ?? true;
     touchMouse = _p.getBool('touchMouse') ?? true;
     favs = {...(_p.getStringList('favs_gfn') ?? <String>[])};
@@ -255,6 +257,12 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  void setRegion(String r) {
+    region = r;
+    _p.setString('gfn_region', r);
+    notifyListeners();
+  }
+
   void setVpad(bool v) {
     vpad = v;
     _p.setBool('vpad', v);
@@ -295,6 +303,7 @@ class AppState extends ChangeNotifier {
         'fps': fps,
         'maxKbps': bitrate * 1000,
         'codec': codec,
+        'region': region,
         'sens': mouseSens / 6.0, // 6x (padrão) = 100%
       };
 
