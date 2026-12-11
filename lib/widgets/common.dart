@@ -149,16 +149,18 @@ class RyzenLogo extends StatelessWidget {
       );
 }
 
-/// Capa do jogo; sem imagem (ou se falhar) mostra um cartão com o título.
+/// Capa do jogo: arte oficial da GeForce NOW (com a da Steam como reserva);
+/// sem nenhuma imagem (ou se todas falharem) mostra um cartão com o título.
 class Cover extends StatelessWidget {
   final CloudItem item;
   final double radius;
   final BoxFit fit;
   final Alignment alignment;
+  final bool wide; // pede a imagem horizontal (banner) primeiro
   const Cover(this.item,
-      {super.key, this.radius = 16, this.fit = BoxFit.cover, this.alignment = Alignment.center});
+      {super.key, this.radius = 16, this.fit = BoxFit.cover, this.alignment = Alignment.center, this.wide = false});
 
-  Widget _fallback(BuildContext c) {
+  Widget _card(BuildContext c) {
     final a = accentOf(c);
     return Container(
       decoration: BoxDecoration(
@@ -182,34 +184,71 @@ class Cover extends StatelessWidget {
     );
   }
 
-  @override
-  Widget build(BuildContext context) {
-    if (item.cover.isEmpty && item.title.toLowerCase().contains('fortnite')) {
-      return ClipRRect(
-        borderRadius: BorderRadius.circular(radius),
-        child: Image.asset(
-          'assets/img/fortnite.jpg',
-          fit: fit,
-          alignment: alignment,
-          width: double.infinity,
-          height: double.infinity,
-          errorBuilder: (_, __, ___) => _fallback(context),
-        ),
+  /// Último recurso: arte guardada no app (Fortnite) ou o cartão com o título.
+  Widget _last(BuildContext c) {
+    if (item.title.toLowerCase().contains('fortnite')) {
+      return Image.asset(
+        'assets/img/fortnite.jpg',
+        fit: fit,
+        alignment: alignment,
+        width: double.infinity,
+        height: double.infinity,
+        errorBuilder: (_, __, ___) => _card(c),
       );
     }
+    return _card(c);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final urls = item.coverUrls(wide: wide);
     return ClipRRect(
       borderRadius: BorderRadius.circular(radius),
-      child: item.cover.isEmpty
-          ? _fallback(context)
-          : Image.network(
-              item.cover,
-              fit: fit,
-              alignment: alignment,
-              width: double.infinity,
-              height: double.infinity,
-              errorBuilder: (_, __, ___) => _fallback(context),
-              loadingBuilder: (c, child, p) => p == null ? child : _fallback(c),
-            ),
+      child: urls.isEmpty
+          ? _last(context)
+          : _NetCover(urls: urls, fit: fit, alignment: alignment, fallback: _last),
+    );
+  }
+}
+
+/// Imagem da rede que tenta cada endereço da lista, na ordem, até um carregar.
+class _NetCover extends StatefulWidget {
+  final List<String> urls;
+  final BoxFit fit;
+  final Alignment alignment;
+  final Widget Function(BuildContext) fallback;
+  const _NetCover({required this.urls, required this.fit, required this.alignment, required this.fallback});
+  @override
+  State<_NetCover> createState() => _NetCoverState();
+}
+
+class _NetCoverState extends State<_NetCover> {
+  int _i = 0;
+
+  @override
+  void didUpdateWidget(covariant _NetCover old) {
+    super.didUpdateWidget(old);
+    if (old.urls.join('|') != widget.urls.join('|')) _i = 0;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_i >= widget.urls.length) return widget.fallback(context);
+    final url = widget.urls[_i];
+    return Image.network(
+      url,
+      key: ValueKey(url),
+      fit: widget.fit,
+      alignment: widget.alignment,
+      width: double.infinity,
+      height: double.infinity,
+      errorBuilder: (c, __, ___) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) setState(() => _i++);
+        });
+        return widget.fallback(c);
+      },
+      loadingBuilder: (c, child, p) => p == null ? child : widget.fallback(c),
     );
   }
 }
