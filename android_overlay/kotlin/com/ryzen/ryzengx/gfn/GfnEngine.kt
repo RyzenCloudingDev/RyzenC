@@ -94,7 +94,7 @@ class GfnEngine(private val app: Context, private val emit: (String, JSONObject)
                 cm.create(appId, title, pr, linked)
             } catch (e: GfnException) {
                 // a zona escolhida recusou: tenta uma vez no servidor padrão da conta
-                if (pr.zoneUrl != null && e.code == "session_error") cm.create(appId, title, p, linked) else throw e
+                if (pr.zoneUrl != null && e.code in listOf("session_error", "entitlement", "auth")) cm.create(appId, title, p, linked) else throw e
             }
             info = s
             val t0 = System.currentTimeMillis()

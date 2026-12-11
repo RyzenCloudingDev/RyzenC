@@ -153,6 +153,8 @@ class GfnCloudMatch(private val auth: GfnAuth) {
                     Thread.sleep(2000) // dá tempo de o servidor liberar a vaga
                     return@use
                 }
+                // sem direito de acesso (zona ou jogo): não adianta renovar o login
+                if (desc.uppercase().contains("ENTITLEMENT")) throw GfnException("entitlement", friendly(desc, code))
                 if ((r.code == 401 || r.code == 403) && !conflict) {
                     if (!refreshed) {
                         // uma tentativa com token renovado à força antes de desistir
@@ -177,6 +179,8 @@ class GfnCloudMatch(private val auth: GfnAuth) {
 
     private fun friendly(desc: String, code: Int): String = when {
         desc.uppercase().contains("SESSION_LIMIT") || code == 11 -> "Você já tem uma sessão aberta em outro aparelho."
+        desc.uppercase().contains("ENTITLEMENT") ->
+            "A NVIDIA não liberou este jogo para a sua conta neste servidor ($desc). Se estiver em Região Auto, escolha outra região ou use um jogo que a sua conta possa abrir."
         desc.uppercase().contains("INSUFFICIENT_PLAYABILITY") -> "Este jogo não está disponível para a sua conta."
         else -> "O servidor recusou a sessão: $desc"
     }
