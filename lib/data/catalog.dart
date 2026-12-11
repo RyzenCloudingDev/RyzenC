@@ -67,7 +67,7 @@ class Catalog {
         final cover = steamId == null
             ? ''
             : 'https://cdn.cloudflare.steamstatic.com/steam/apps/$steamId/library_600x900_2x.jpg';
-        out[id] = CloudItem(title, cover, id, _genre(e['genres']));
+        out[id] = CloudItem(title, cover, id, _genre(e['genres']), (e['id'] ?? '').toString());
       }
       final list = out.values.toList()
         ..sort((a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()));
@@ -78,14 +78,14 @@ class Catalog {
   }
 
   static String encode(List<CloudItem> l) =>
-      jsonEncode([for (final g in l) {'t': g.title, 'c': g.cover, 'i': g.appId, 'g': g.genre}]);
+      jsonEncode([for (final g in l) {'t': g.title, 'c': g.cover, 'i': g.appId, 'g': g.genre, 'n': g.gfnId}]);
 
   static List<CloudItem> decode(String? s) {
     if (s == null || s.isEmpty) return const [];
     try {
       return [
         for (final e in jsonDecode(s) as List)
-          if (e is Map && e['i'] != null) CloudItem(e['t'].toString(), e['c'].toString(), e['i'].toString(), (e['g'] ?? '').toString())
+          if (e is Map && e['i'] != null) CloudItem(e['t'].toString(), e['c'].toString(), e['i'].toString(), (e['g'] ?? '').toString(), (e['n'] ?? '').toString())
       ];
     } catch (_) {
       return const [];
