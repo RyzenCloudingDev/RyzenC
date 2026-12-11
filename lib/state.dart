@@ -35,7 +35,7 @@ class AppState extends ChangeNotifier {
   bool loggedIn = false;
   String userName = '';
 
-  int tab = 0; // 0 Início, 1 Biblioteca, 2 Perfil
+  int tab = 0; // 0 Início, 1 Biblioteca, 2 Loja, 3 Configurações
   int chip = 0;
   String query = '';
 
@@ -82,7 +82,7 @@ class AppState extends ChangeNotifier {
     vpad = _p.getBool('vpad') ?? true;
     touchMouse = _p.getBool('touchMouse') ?? true;
     favs = {...(_p.getStringList('favs_gfn') ?? <String>[])};
-    all = Catalog.decode(_p.getString('catalog_gfn_v1'));
+    all = Catalog.decode(_p.getString('catalog_gfn_v2') ?? _p.getString('catalog_gfn_v1'));
     final raw = _p.getString('played_gfn');
     if (raw != null) {
       try {
@@ -104,18 +104,74 @@ class AppState extends ChangeNotifier {
   bool isFav(CloudItem g) => favs.contains(g.id);
   List<CloudItem> get favorites => all.where(isFav).toList();
 
-  List<CloudItem> get library {
-    Iterable<CloudItem> l = all;
-    if (chip == 1) l = l.where(isFav);
-    final q = query.trim().toLowerCase();
-    if (q.isNotEmpty) l = l.where((g) => g.title.toLowerCase().contains(q));
-    return l.toList();
+  /// Biblioteca: favoritos + jogos já abertos (os abertos há pouco primeiro).
+  List<CloudItem> get myGames {
+    final l = all.where((g) => isFav(g) || (played[g.title] ?? 0) > 0).toList();
+    l.sort((a, b) {
+      final c = (played[b.title] ?? 0).compareTo(played[a.title] ?? 0);
+      return c != 0 ? c : a.title.toLowerCase().compareTo(b.title.toLowerCase());
+    });
+    return l;
   }
+
+  int get libraryCount => myGames.length;
+
+  /// Lista da aba Biblioteca (com o filtro Todos / Favoritos).
+  List<CloudItem> get library {
+    final l = myGames;
+    return chip == 1 ? l.where(isFav).toList() : l;
+  }
+
+  /// Lista da aba Loja: o catálogo todo, com a pesquisa.
+  List<CloudItem> get store {
+    final q = query.trim().toLowerCase();
+    if (q.isEmpty) return all;
+    return all.where((g) => g.title.toLowerCase().contains(q)).toList();
+  }
+
+  static const _popularKeys = [
+    'genshin impact',
+    'minecraft',
+    'valorant',
+    'fortnite',
+    'call of duty',
+    'grand theft auto v',
+    'ea sports fc',
+    'apex legends',
+    'counter-strike',
+    'rocket league',
+    'cyberpunk 2077',
+    'elden ring',
+  ];
+
+  /// Linha da tela inicial: seus favoritos; sem favoritos, alguns jogos populares do catálogo.
+  List<CloudItem> get homeRow {
+    final favs = myGames.where(isFav).toList();
+    if (favs.isNotEmpty) return favs.take(16).toList();
+    final out = <CloudItem>[];
+    for (final k in _popularKeys) {
+      for (final g in all) {
+        if (g.title.toLowerCase().contains(k) && !out.contains(g)) {
+          out.add(g);
+          break;
+        }
+      }
+    }
+    if (out.length < 8) {
+      for (final g in all) {
+        if (g.cover.isNotEmpty && !out.contains(g)) out.add(g);
+        if (out.length >= 10) break;
+      }
+    }
+    return out;
+  }
+
+  String get homeRowTitle => favorites.isNotEmpty ? 'Favoritos' : 'Populares';
 
   /// Baixa o catálogo do GeForce NOW (no máximo a cada 12 h, ou sempre com force).
   Future<void> refreshCatalog({bool force = false}) async {
     if (catalogLoading) return;
-    final last = _p.getInt('catalog_gfn_ts') ?? 0;
+    final last = _p.getInt('catalog_gfn_ts2') ?? 0;
     final fresh = DateTime.now().millisecondsSinceEpoch - last < const Duration(hours: 12).inMilliseconds;
     if (!force && fresh && all.isNotEmpty) return;
     catalogLoading = true;
@@ -124,8 +180,8 @@ class AppState extends ChangeNotifier {
       final cat = await Catalog.fetch();
       if (cat.isNotEmpty) {
         all = cat;
-        await _p.setString('catalog_gfn_v1', Catalog.encode(cat));
-        await _p.setInt('catalog_gfn_ts', DateTime.now().millisecondsSinceEpoch);
+        await _p.setString('catalog_gfn_v2', Catalog.encode(cat));
+        await _p.setInt('catalog_gfn_ts2', DateTime.now().millisecondsSinceEpoch);
       }
     } catch (_) {
       // sem internet ou catálogo fora do ar: fica a lista que já havia
@@ -158,7 +214,7 @@ class AppState extends ChangeNotifier {
 
   void setQuery(String q) {
     query = q;
-    if (tab != 1 && q.isNotEmpty) tab = 1;
+    if (tab != 2 && q.isNotEmpty) tab = 2;
     notifyListeners();
   }
 

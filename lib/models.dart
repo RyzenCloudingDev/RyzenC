@@ -3,7 +3,8 @@ class CloudItem {
   final String title;
   final String cover;
   final String appId;
-  const CloudItem(this.title, this.cover, this.appId);
+  final String genre; // gênero em português (etiqueta do cartão); vazio se não houver
+  const CloudItem(this.title, this.cover, this.appId, [this.genre = '']);
 
   /// Identificador estável (favoritos).
   String get id => appId;
