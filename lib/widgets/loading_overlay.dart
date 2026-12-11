@@ -137,7 +137,7 @@ class _LoadingOverlayState extends State<LoadingOverlay> with SingleTickerProvid
                     const SizedBox(height: 12),
                     if (widget.errorText != null) ...[
                       Text(widget.errorText!,
-                          maxLines: 3,
+                          maxLines: 7,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(color: kGold, fontSize: 13)),
                       const SizedBox(height: 6),
