@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import '../models.dart';
@@ -5,23 +6,25 @@ import '../models.dart';
 /// Nome da marca mostrado no topo da tela inicial.
 const String kBrand = 'RYZEN';
 
-// Paleta Ryzen Cloud: preto azulado, superfícies de vidro e destaque ciano.
-const Color kInk = Color(0xfff4f6fb);
-const Color kInkSoft = Color(0xffaab3c5);
-const Color kIconBlue = Color(0xffa9b5ce);
-const Color kGold = Color(0xff39bfff); // nome mantido para compatibilidade com a UI existente
-const Color kGoldLight = Color(0xff7cddff);
-const Color kGoldDark = Color(0xff2458c7);
-const Color kBronze = Color(0xff18233a);
-const Color kOnGold = Color(0xff07111f);
-const Color kPanel = Color(0xff151a27);
-const Color kBgTop = Color(0xff111722);
-const Color kBgMid = Color(0xff080b12);
-const Color kBgBot = Color(0xff05070c);
+// Paleta "Ryzen Cloud": preto azulado, texto branco e destaque azul (tirada da imagem de referência)
+const Color kInk = Color(0xfff4f6fa); // texto principal
+const Color kInkSoft = Color(0xff9fa4b1); // texto secundário
+const Color kIconBlue = Color(0xff4db5f5); // ícones (nome antigo mantido)
+const Color kGold = Color(0xff4db5f5); // cor de destaque (azul; nome antigo mantido)
+const Color kGoldLight = Color(0xff9ad8ff);
+const Color kGoldDark = Color(0xff1d6fb8);
+const Color kBronze = Color(0xff1a2030);
+const Color kOnGold = Color(0xff06121e); // texto/ícone sobre o azul
+const Color kPanel = Color(0xff0f1117); // painéis e cartões
+const Color kBgTop = Color(0xff0b0d12);
+const Color kBgMid = Color(0xff0a0b10);
+const Color kBgBot = Color(0xff08090d);
+const Color kStar = Color(0xfffeb806); // estrela dos Favoritos
+const Color kLine = Color(0xff22242f); // bordas finas
 
 Color accentOf(BuildContext c) => Theme.of(c).colorScheme.primary;
 
-/// Segunda cor do degradê dos botões (azul profundo).
+/// Segunda cor do degradê dos botões (puxa o dourado para o bronze).
 Color accent2Of(Color a) => Color.lerp(a, kGoldDark, 0.85)!;
 
 LinearGradient accentGradient(Color a) => LinearGradient(
@@ -39,7 +42,7 @@ double fakeRating(CloudItem g) {
   return 4.5 + (h % 5) / 10.0;
 }
 
-/// Painel escuro translúcido com desfoque, borda azul discreta e brilho frio.
+/// Painel escuro e fosco: desfoque do fundo + degradê sépia + borda dourada fina.
 class Glass extends StatelessWidget {
   final Widget? child;
   final double radius;
@@ -60,7 +63,7 @@ class Glass extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final r = BorderRadius.circular(radius);
-    final base = tint ?? const Color(0xff1b2232);
+    final base = tint ?? const Color(0xff12151f);
     return DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: r,
@@ -84,7 +87,7 @@ class Glass extends StatelessWidget {
                   base.withAlpha((170 * opacity).round()),
                 ],
               ),
-              border: Border.all(color: const Color(0xff7185ae).withAlpha(65), width: 1.2),
+              border: Border.all(color: const Color(0x2effffff), width: 1.0),
             ),
             child: child,
           ),
@@ -108,7 +111,7 @@ class Panel extends StatelessWidget {
   }
 }
 
-/// Fundo preto azulado com reflexos sutis em azul.
+/// Fundo: papel de parede escuro do Ryzen Cloud (imagem), com degradê de reserva.
 class GlassBackground extends StatelessWidget {
   const GlassBackground({super.key});
   @override
@@ -120,36 +123,29 @@ class GlassBackground extends StatelessWidget {
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
             colors: [kBgTop, kBgMid, kBgBot],
-            stops: [0.0, 0.45, 1.0],
           ),
         ),
       ),
-      DecoratedBox(
-        decoration: BoxDecoration(
-          gradient: RadialGradient(
-            center: const Alignment(0.78, -0.70),
-            radius: 1.05,
-            colors: [const Color(0xff315ca8).withAlpha(62), const Color(0xff315ca8).withAlpha(0)],
-          ),
-        ),
+      Image.asset(
+        'assets/img/wallpaper.jpg',
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) => const SizedBox(),
       ),
     ]);
   }
 }
 
-/// Logo do app com tratamento azul para acompanhar a identidade visual.
+/// Marca: um "X" formado por duas barras cruzadas (ouro e bronze claro).
+/// Logo do app: o "R" dourado (o mesmo do ícone).
 class RyzenLogo extends StatelessWidget {
   final double size;
   const RyzenLogo({super.key, this.size = 52});
   @override
-  Widget build(BuildContext context) => ColorFiltered(
-        colorFilter: const ColorFilter.mode(Color(0xffa7dcff), BlendMode.modulate),
-        child: Image.asset(
-          'assets/img/logo.png',
-          width: size,
-          height: size,
-          filterQuality: FilterQuality.medium,
-        ),
+  Widget build(BuildContext context) => Image.asset(
+        'assets/img/logo_white.png',
+        width: size,
+        height: size,
+        filterQuality: FilterQuality.medium,
       );
 }
 
@@ -188,6 +184,19 @@ class Cover extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (item.cover.isEmpty && item.title.toLowerCase().contains('fortnite')) {
+      return ClipRRect(
+        borderRadius: BorderRadius.circular(radius),
+        child: Image.asset(
+          'assets/img/fortnite.jpg',
+          fit: fit,
+          alignment: alignment,
+          width: double.infinity,
+          height: double.infinity,
+          errorBuilder: (_, __, ___) => _fallback(context),
+        ),
+      );
+    }
     return ClipRRect(
       borderRadius: BorderRadius.circular(radius),
       child: item.cover.isEmpty
@@ -222,7 +231,7 @@ class GameCard extends StatelessWidget {
       child: Container(
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: kGold.withAlpha(110), width: 1.4),
+          border: Border.all(color: const Color(0x38ffffff), width: 1.2),
           boxShadow: const [BoxShadow(color: Color(0x66000000), blurRadius: 14, offset: Offset(0, 6))],
         ),
         child: Stack(fit: StackFit.expand, children: [
@@ -237,7 +246,7 @@ class GameCard extends StatelessWidget {
                   gradient: LinearGradient(
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
-                    colors: [Color(0x00080b12), Color(0xE6080b12)],
+                    colors: [Color(0x0010121a), Color(0xE610121a)],
                   ),
                 ),
                 child: Text(item.title,
@@ -262,7 +271,7 @@ class GameCard extends StatelessWidget {
   }
 }
 
-/// Botão principal ciano; secundário em vidro escuro com contorno azul.
+/// Botão: principal = degradê dourado; secundário = painel escuro com borda dourada.
 class NeonButton extends StatelessWidget {
   final String label;
   final IconData icon;
@@ -283,7 +292,7 @@ class NeonButton extends StatelessWidget {
         decoration: BoxDecoration(
           gradient: primary
               ? accentGradient(a)
-              : const LinearGradient(colors: [Color(0xcc20283a), Color(0x99202738)]),
+              : const LinearGradient(colors: [Color(0xcc171b27), Color(0x99121620)]),
           borderRadius: BorderRadius.circular(24),
           border: Border.all(
               color: selected ? kGoldLight : kGold.withAlpha(primary ? 230 : 120),
@@ -301,6 +310,164 @@ class NeonButton extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(color: fg, fontWeight: FontWeight.w800, fontSize: 15)),
           ),
+        ]),
+      ),
+    );
+  }
+}
+
+
+// ======================================================================
+// Medidas da interface horizontal. Tudo foi tirado da imagem de referência (1672 x 941 px)
+// e escalado pela altura real da tela: k = altura / 941.
+// ======================================================================
+
+/// Tamanho de texto proporcional à tela, com um mínimo para continuar legível no celular.
+double ft(double px, double k) => math.max(9.0, px * k * 1.2);
+
+/// Tamanho de ícone proporcional à tela, com um mínimo.
+double ic(double px, double k) => math.max(14.0, px * k * 1.15);
+
+/// Cartão de capa da interface nova: etiqueta de gênero, borda branca quando está em foco e,
+/// opcionalmente, a faixa "Jogar" embaixo.
+class PosterCard extends StatelessWidget {
+  final CloudItem item;
+  final double k;
+  final bool focused;
+  final bool showPlay;
+  final bool fav;
+  final VoidCallback onTap;
+  final VoidCallback? onLongPress;
+  const PosterCard({
+    super.key,
+    required this.item,
+    required this.k,
+    required this.onTap,
+    this.onLongPress,
+    this.focused = false,
+    this.showPlay = false,
+    this.fav = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final r = 18.0 * k;
+    final bw = focused ? math.max(1.6, 3.0 * k) : 1.0;
+    return GestureDetector(
+      onTap: onTap,
+      onLongPress: onLongPress,
+      child: Container(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(r),
+          boxShadow: [
+            if (focused) BoxShadow(color: const Color(0x38ffffff), blurRadius: 16 * k + 4),
+            const BoxShadow(color: Color(0x88000000), blurRadius: 14, offset: Offset(0, 6)),
+          ],
+        ),
+        foregroundDecoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(r),
+          border: Border.all(color: focused ? const Color(0xfff1f3f6) : const Color(0x33ffffff), width: bw),
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(r),
+          child: Stack(fit: StackFit.expand, children: [
+            Cover(item, radius: 0, alignment: const Alignment(0, -0.25)),
+            if (showPlay && !focused)
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: Container(
+                  padding: EdgeInsets.fromLTRB(22 * k, 30 * k, 12 * k, 16 * k),
+                  decoration: const BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [Color(0x0008090d), Color(0xdd08090d)],
+                    ),
+                  ),
+                  child: Row(children: [
+                    Icon(Icons.play_arrow_rounded, color: Colors.white, size: ic(26, k)),
+                    SizedBox(width: 8 * k),
+                    Text('Jogar',
+                        style: TextStyle(color: Colors.white, fontSize: ft(18, k), fontWeight: FontWeight.w600)),
+                  ]),
+                ),
+              ),
+            if (item.genre.isNotEmpty && !focused)
+              Positioned(
+                left: 14 * k,
+                top: 14 * k,
+                right: 14 * k,
+                child: Align(
+                  alignment: Alignment.topLeft,
+                  child: Container(
+                    padding: EdgeInsets.symmetric(horizontal: 11 * k + 2, vertical: 4 * k + 1),
+                    decoration: BoxDecoration(
+                      color: const Color(0xc01a1f30),
+                      borderRadius: BorderRadius.circular(12 * k + 3),
+                    ),
+                    child: Text(item.genre,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(color: Colors.white, fontSize: ft(15, k), fontWeight: FontWeight.w600)),
+                  ),
+                ),
+              ),
+            if (fav)
+              Positioned(
+                top: 10 * k,
+                right: 10 * k,
+                child: Container(
+                  padding: const EdgeInsets.all(4),
+                  decoration: const BoxDecoration(color: Color(0x99000000), shape: BoxShape.circle),
+                  child: const Icon(Icons.favorite, color: kStar, size: 14),
+                ),
+              ),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+/// Dica de botão do controle: círculo branco com a letra e o rótulo ("A JOGAR").
+class HintPill extends StatelessWidget {
+  final String glyph;
+  final String label;
+  final double k;
+  final VoidCallback? onTap;
+  const HintPill({super.key, required this.glyph, required this.label, required this.k, this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final h = math.max(28.0, 49 * k);
+    final d = math.max(19.0, 30 * k);
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: Container(
+        height: h,
+        padding: EdgeInsets.fromLTRB(math.max(5.0, 14 * k), 0, math.max(10.0, 26 * k), 0),
+        decoration: BoxDecoration(
+          color: const Color(0xff12141b),
+          borderRadius: BorderRadius.circular(h / 2),
+          border: Border.all(color: const Color(0xff202330), width: 1),
+        ),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Container(
+            width: d,
+            height: d,
+            alignment: Alignment.center,
+            decoration: const BoxDecoration(color: Color(0xfff2f3f6), shape: BoxShape.circle),
+            child: Text(glyph,
+                style: TextStyle(
+                    color: const Color(0xff12141b), fontSize: math.max(10.0, d * 0.56), fontWeight: FontWeight.w800)),
+          ),
+          SizedBox(width: math.max(6.0, 14 * k)),
+          Text(label,
+              style: TextStyle(
+                  color: const Color(0xffe9ebf1), fontSize: ft(17, k), fontWeight: FontWeight.w600, letterSpacing: 0.4)),
         ]),
       ),
     );
