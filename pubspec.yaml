@@ -1,5 +1,5 @@
 name: ryzengx
-description: "Ryzen Cloud - launcher de jogos na nuvem com tema escuro azul"
+description: "Ryzen - launcher de jogos na nuvem (GeForce NOW, interface horizontal azul escuro)"
 publish_to: 'none'
 version: 1.0.0+1
 
@@ -16,5 +16,11 @@ flutter:
   uses-material-design: true
   assets:
     - assets/img/hero.jpg
-    - assets/img/hero.png
     - assets/img/logo.png
+    - assets/img/wallpaper.jpg
+    - assets/img/controller.png
+    - assets/img/title.png
+    - assets/img/logo_white.png
+    - assets/img/logo_wordmark.png
+    - assets/img/avatar.png
+    - assets/img/fortnite.jpg
