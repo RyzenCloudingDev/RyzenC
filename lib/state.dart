@@ -82,7 +82,7 @@ class AppState extends ChangeNotifier {
     vpad = _p.getBool('vpad') ?? true;
     touchMouse = _p.getBool('touchMouse') ?? true;
     favs = {...(_p.getStringList('favs_gfn') ?? <String>[])};
-    all = Catalog.decode(_p.getString('catalog_gfn_v2') ?? _p.getString('catalog_gfn_v1'));
+    all = Catalog.decode(_p.getString('catalog_gfn_v3') ?? _p.getString('catalog_gfn_v2') ?? _p.getString('catalog_gfn_v1'));
     final raw = _p.getString('played_gfn');
     if (raw != null) {
       try {
@@ -129,49 +129,15 @@ class AppState extends ChangeNotifier {
     return all.where((g) => g.title.toLowerCase().contains(q)).toList();
   }
 
-  static const _popularKeys = [
-    'genshin impact',
-    'minecraft',
-    'valorant',
-    'fortnite',
-    'call of duty',
-    'grand theft auto v',
-    'ea sports fc',
-    'apex legends',
-    'counter-strike',
-    'rocket league',
-    'cyberpunk 2077',
-    'elden ring',
-  ];
+  /// Linha da tela inicial: só os seus favoritos (os abertos há pouco primeiro).
+  List<CloudItem> get homeRow => myGames.where(isFav).take(20).toList();
 
-  /// Linha da tela inicial: seus favoritos; sem favoritos, alguns jogos populares do catálogo.
-  List<CloudItem> get homeRow {
-    final favs = myGames.where(isFav).toList();
-    if (favs.isNotEmpty) return favs.take(16).toList();
-    final out = <CloudItem>[];
-    for (final k in _popularKeys) {
-      for (final g in all) {
-        if (g.title.toLowerCase().contains(k) && !out.contains(g)) {
-          out.add(g);
-          break;
-        }
-      }
-    }
-    if (out.length < 8) {
-      for (final g in all) {
-        if (g.cover.isNotEmpty && !out.contains(g)) out.add(g);
-        if (out.length >= 10) break;
-      }
-    }
-    return out;
-  }
-
-  String get homeRowTitle => favorites.isNotEmpty ? 'Favoritos' : 'Populares';
+  String get homeRowTitle => 'Favoritos';
 
   /// Baixa o catálogo do GeForce NOW (no máximo a cada 12 h, ou sempre com force).
   Future<void> refreshCatalog({bool force = false}) async {
     if (catalogLoading) return;
-    final last = _p.getInt('catalog_gfn_ts2') ?? 0;
+    final last = _p.getInt('catalog_gfn_ts3') ?? 0;
     final fresh = DateTime.now().millisecondsSinceEpoch - last < const Duration(hours: 12).inMilliseconds;
     if (!force && fresh && all.isNotEmpty) return;
     catalogLoading = true;
@@ -180,8 +146,8 @@ class AppState extends ChangeNotifier {
       final cat = await Catalog.fetch();
       if (cat.isNotEmpty) {
         all = cat;
-        await _p.setString('catalog_gfn_v2', Catalog.encode(cat));
-        await _p.setInt('catalog_gfn_ts2', DateTime.now().millisecondsSinceEpoch);
+        await _p.setString('catalog_gfn_v3', Catalog.encode(cat));
+        await _p.setInt('catalog_gfn_ts3', DateTime.now().millisecondsSinceEpoch);
       }
     } catch (_) {
       // sem internet ou catálogo fora do ar: fica a lista que já havia
