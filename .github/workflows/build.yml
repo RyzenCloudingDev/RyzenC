@@ -49,9 +49,37 @@ jobs:
 
       - name: Compilar (release)
         run: |
-          for i in 1 2 3; do
+          # O Maven Central às vezes responde 429 (muitas requisições) para os servidores do GitHub.
+          # Se isso acontecer, as próximas tentativas baixam de um espelho: primeiro o do Google,
+          # depois o da Aliyun, e por fim volta ao Maven Central.
+          mkdir -p ~/.gradle/init.d
+          rm -f ~/.gradle/init.d/mirror.gradle
+          use_mirror() {
+            cat > ~/.gradle/init.d/mirror.gradle <<EOF
+          def fixRepo = { r ->
+            if (r instanceof org.gradle.api.artifacts.repositories.MavenArtifactRepository &&
+                r.url.toString().contains('repo.maven.apache.org')) {
+              r.url = uri('$1')
+            }
+          }
+          beforeSettings { s ->
+            s.pluginManagement.repositories.all(fixRepo)
+            s.dependencyResolutionManagement.repositories.all(fixRepo)
+          }
+          allprojects {
+            buildscript.repositories.all(fixRepo)
+            repositories.all(fixRepo)
+          }
+          EOF
+          }
+          for i in 1 2 3 4; do
             flutter build apk --release --build-number=${{ github.run_number }} && exit 0
             echo "Tentativa $i falhou, aguardando para tentar de novo..."
+            case $i in
+              1) use_mirror "https://maven-central.storage-download.googleapis.com/maven2/" ;;
+              2) use_mirror "https://maven.aliyun.com/repository/central" ;;
+              3) rm -f ~/.gradle/init.d/mirror.gradle ;;
+            esac
             sleep $((i * 40))
           done
           exit 1
