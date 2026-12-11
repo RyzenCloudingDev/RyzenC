@@ -58,6 +58,75 @@ class SettingsTab extends StatelessWidget {
     );
   }
 
+  /// Lista as zonas com ping e fila e deixa escolher uma (ou voltar ao automático).
+  Future<void> _pickRegion(BuildContext context) async {
+    final a = accentOf(context);
+    await showDialog<void>(
+      context: context,
+      builder: (dc) => Dialog(
+        backgroundColor: kPanel,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 460, maxHeight: 520),
+          child: FutureBuilder<Map<String, dynamic>>(
+            future: Gfn.regions(),
+            builder: (fc, snap) {
+              if (snap.connectionState != ConnectionState.done) {
+                return const Padding(
+                  padding: EdgeInsets.all(28),
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    CircularProgressIndicator(),
+                    SizedBox(height: 14),
+                    Text('Medindo ping e fila…', style: TextStyle(color: kInkSoft)),
+                  ]),
+                );
+              }
+              if (snap.hasError) {
+                return Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Text('Não consegui listar as regiões.\n${snap.error}',
+                      style: const TextStyle(color: kInk)),
+                );
+              }
+              final zones = (snap.data?['zones'] as List? ?? []).cast<Map>();
+              final best = (snap.data?['best'] ?? '').toString();
+              return ListView(
+                shrinkWrap: true,
+                padding: const EdgeInsets.symmetric(vertical: 10),
+                children: [
+                  ListTile(
+                    title: const Text('Automático', style: TextStyle(color: kInk, fontWeight: FontWeight.w800)),
+                    subtitle: Text(best.isEmpty ? 'Menor ping e menor fila' : 'Agora: $best (menor ping e menor fila)',
+                        style: const TextStyle(color: kInkSoft, fontSize: 12)),
+                    trailing: state.region == 'auto' ? Icon(Icons.check_rounded, color: a) : null,
+                    onTap: () {
+                      state.setRegion('auto');
+                      Navigator.pop(dc);
+                    },
+                  ),
+                  for (final z in zones)
+                    ListTile(
+                      title: Text('${z['id']}', style: const TextStyle(color: kInk, fontWeight: FontWeight.w700)),
+                      subtitle: Text(
+                        '${(z['ping'] as num) >= 0 ? '${z['ping']} ms' : 'sem resposta'}'
+                        '${(z['queue'] as num) > 0 ? ' · fila ${z['queue']}' : ''}',
+                        style: const TextStyle(color: kInkSoft, fontSize: 12),
+                      ),
+                      trailing: state.region == z['id'] ? Icon(Icons.check_rounded, color: a) : null,
+                      onTap: () {
+                        state.setRegion('${z['id']}');
+                        Navigator.pop(dc);
+                      },
+                    ),
+                ],
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final a = accentOf(context);
@@ -113,6 +182,16 @@ class SettingsTab extends StatelessWidget {
               for (final c in kCodecs) _choice(context, c, state.codec == c, () => state.setCodec(c)),
             ]),
             sub: 'H264 funciona em todos os aparelhos. H265 e AV1 só se o seu celular decodificar por hardware',
+          ),
+          div,
+          _row(
+            'Região do servidor',
+            Row(children: [
+              _choice(context, 'Auto', state.region == 'auto', () => state.setRegion('auto')),
+              _choice(context, state.region == 'auto' ? 'Escolher' : state.region, state.region != 'auto',
+                  () => _pickRegion(context)),
+            ]),
+            sub: 'Auto testa o ping de cada zona e a fila na hora de abrir o jogo e usa a melhor',
           ),
           div,
           _row(

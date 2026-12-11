@@ -89,6 +89,7 @@ class _GfnPlayerState extends State<GfnPlayer> {
       case 'stage':
         const names = {
           'auth': 'Verificando sua conta…',
+          'region': 'Procurando o melhor servidor…',
           'session': 'Reservando um servidor…',
           'queue': 'Na fila…',
           'signaling': 'Conectando ao servidor…',
@@ -97,6 +98,12 @@ class _GfnPlayerState extends State<GfnPlayer> {
           'connected': 'Conectado',
         };
         setState(() => _status = names[d['stage']] ?? _status);
+        break;
+      case 'region':
+        final ping = (d['ping'] as num?)?.toInt() ?? -1;
+        final q = (d['queue'] as num?)?.toInt() ?? -1;
+        setState(() => _status = 'Servidor ${d['name']}'
+            '${ping >= 0 ? ' · $ping ms' : ''}${q > 0 ? ' · fila $q' : ''}');
         break;
       case 'queue':
         final pos = (d['position'] as num?)?.toInt() ?? 0;
