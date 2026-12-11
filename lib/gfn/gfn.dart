@@ -53,6 +53,9 @@ class Gfn {
       (await _ch.invokeMethod<bool>('openUrl', {'url': url})) == true;
   static Future<void> logout() => _ch.invokeMethod('logout');
 
+  /// Bateria, rede e bluetooth do aparelho (barra do topo).
+  static Future<Map<String, dynamic>> deviceStatus() => _json('status');
+
   // Contas de lojas ligadas ao GeForce NOW (Steam, Epic Games).
   static Future<Map<String, dynamic>> accountsList() => _json('accountsList');
   static Future<Map<String, dynamic>> accountLinkStart(String provider) =>
