@@ -34,6 +34,10 @@ data class StreamPrefs(
     val maxKbps: Int = 30000,
     val codec: String = "H264",
     val language: String = "en_US",
+    /** "auto" = melhor ping/fila; ou o id de uma zona (ex.: NP-AMS-04); "" = padrão da conta. */
+    val region: String = "auto",
+    /** Preenchido pelo motor depois de escolher a zona. */
+    val zoneUrl: String? = null,
 )
 
 private const val UA_BROWSER =
@@ -126,7 +130,7 @@ class GfnCloudMatch(private val auth: GfnAuth) {
 
     fun create(appId: String, title: String, prefs: StreamPrefs, accountLinked: Boolean = false): SessionInfo {
         var a = auth.ensureFresh()
-        val base = baseOf(a)
+        val base = prefs.zoneUrl?.let { if (it.endsWith("/")) it else "$it/" } ?: baseOf(a)
         val browser = a.provider.code.equals("NVIDIA", ignoreCase = true)
         val url = "${base}v2/session?keyboardLayout=en-US&languageCode=${prefs.language}"
         var attempt = 0

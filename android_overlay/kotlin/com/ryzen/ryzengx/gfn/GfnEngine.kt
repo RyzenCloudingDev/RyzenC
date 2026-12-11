@@ -31,6 +31,7 @@ class GfnEngine(private val app: Context, private val emit: (String, JSONObject)
     val auth = GfnAuth(app)
     private val cm = GfnCloudMatch(auth)
     private val accounts = GfnAccounts(auth)
+    private val regions = GfnRegions(auth)
     val egl: EglBase by lazy { EglBase.create() }
     private val exec = Executors.newSingleThreadExecutor()
     private val input = GfnInput()
@@ -87,7 +88,14 @@ class GfnEngine(private val app: Context, private val emit: (String, JSONObject)
             stage("session")
             // conta de loja conectada (Epic/Steam): avisa a sessão para abrir o jogo já logado nela
             val linked = try { accounts.hasLinkedAccount() } catch (_: Throwable) { false }
-            var s = cm.create(appId, title, p, linked)
+            val pr = resolveZone(g, p)
+            if (g != gen) return
+            var s = try {
+                cm.create(appId, title, pr, linked)
+            } catch (e: GfnException) {
+                // a zona escolhida recusou: tenta uma vez no servidor padrão da conta
+                if (pr.zoneUrl != null && e.code == "session_error") cm.create(appId, title, p, linked) else throw e
+            }
             info = s
             val t0 = System.currentTimeMillis()
             var readySince = 0L
@@ -116,6 +124,36 @@ class GfnEngine(private val app: Context, private val emit: (String, JSONObject)
         } catch (e: Throwable) {
             fail(g, "Falha: ${e.message ?: e.javaClass.simpleName}")
         }
+    }
+
+    // ---------- região ----------
+    /** Escolhe a zona (automática ou a que o usuário fixou). Qualquer falha cai no servidor padrão da conta. */
+    private fun resolveZone(g: Int, p: StreamPrefs): StreamPrefs {
+        if (p.region.isEmpty()) return p
+        return try {
+            stage("region")
+            val zs = regions.zones()
+            val z: Zone? = if (p.region == "auto") {
+                regions.measure(zs)
+                regions.pick(zs)
+            } else zs.firstOrNull { it.id == p.region }
+            if (z == null || g != gen) return p
+            ev("region", JSONObject().put("name", z.id).put("ping", z.pingMs).put("queue", z.queue ?: -1).put("auto", p.region == "auto"))
+            p.copy(zoneUrl = z.url)
+        } catch (_: Throwable) {
+            p
+        }
+    }
+
+    /** Lista as zonas com ping e fila (tela de configurações). */
+    fun listRegions(): String {
+        val zs = regions.zones()
+        regions.measure(zs)
+        val arr = JSONArray()
+        zs.sortedBy { if (it.pingMs < 0) Int.MAX_VALUE else it.pingMs }.forEach {
+            arr.put(JSONObject().put("id", it.id).put("ping", it.pingMs).put("queue", it.queue ?: -1))
+        }
+        return JSONObject().put("zones", arr).put("best", regions.pick(zs)?.id ?: "").toString()
     }
 
     // ---------- WebRTC ----------
