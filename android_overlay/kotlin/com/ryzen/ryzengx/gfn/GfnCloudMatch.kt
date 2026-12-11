@@ -180,7 +180,7 @@ class GfnCloudMatch(private val auth: GfnAuth) {
     private fun friendly(desc: String, code: Int): String = when {
         desc.uppercase().contains("SESSION_LIMIT") || code == 11 -> "Você já tem uma sessão aberta em outro aparelho."
         desc.uppercase().contains("ENTITLEMENT") ->
-            "A NVIDIA não liberou este jogo para a sua conta neste servidor ($desc). Se estiver em Região Auto, escolha outra região ou use um jogo que a sua conta possa abrir."
+            "Sua conta não tem acesso a este jogo. Entre em play.geforcenow.com com a mesma conta, aceite os termos, ative o plano e conecte a Epic ou a Steam. Depois tente de novo. ($desc)"
         desc.uppercase().contains("INSUFFICIENT_PLAYABILITY") -> "Este jogo não está disponível para a sua conta."
         else -> "O servidor recusou a sessão: $desc"
     }
