@@ -88,14 +88,23 @@ class GfnEngine(private val app: Context, private val emit: (String, JSONObject)
             stage("session")
             // conta de loja conectada (Epic/Steam): avisa a sessão para abrir o jogo já logado nela
             val linked = try { accounts.hasLinkedAccount() } catch (_: Throwable) { false }
-            val pr = resolveZone(g, p)
+            // zonas na ordem de preferência; se uma recusar a sessão, tenta a próxima melhor
+            val cands = candidates(g, p)
             if (g != gen) return
-            var s = try {
-                cm.create(appId, title, pr, linked)
-            } catch (e: GfnException) {
-                // a zona escolhida recusou: tenta uma vez no servidor padrão da conta
-                if (pr.zoneUrl != null && e.code in listOf("session_error", "entitlement", "auth")) cm.create(appId, title, p, linked) else throw e
+            var created: SessionInfo? = null
+            for ((i, c) in cands.withIndex()) {
+                c.zone?.let { z ->
+                    ev("region", JSONObject().put("name", z.id).put("ping", z.pingMs).put("queue", z.queue ?: -1).put("auto", p.region == "auto"))
+                }
+                try {
+                    created = cm.create(appId, title, c.prefs, linked)
+                    break
+                } catch (e: GfnException) {
+                    val recusou = e.code in listOf("session_error", "entitlement", "auth")
+                    if (!recusou || i == cands.lastIndex) throw e
+                }
             }
+            var s: SessionInfo = created ?: throw GfnException("regions", "Nenhuma região aceitou a sessão")
             info = s
             val t0 = System.currentTimeMillis()
             var readySince = 0L
@@ -127,22 +136,25 @@ class GfnEngine(private val app: Context, private val emit: (String, JSONObject)
     }
 
     // ---------- região ----------
-    /** Escolhe a zona (automática ou a que o usuário fixou). Qualquer falha cai no servidor padrão da conta. */
-    private fun resolveZone(g: Int, p: StreamPrefs): StreamPrefs {
-        if (p.region.isEmpty()) return p
-        return try {
-            stage("region")
-            val zs = regions.zones()
-            val z: Zone? = if (p.region == "auto") {
-                regions.measure(zs)
-                regions.pick(zs)
-            } else zs.firstOrNull { it.id == p.region }
-            if (z == null || g != gen) return p
-            ev("region", JSONObject().put("name", z.id).put("ping", z.pingMs).put("queue", z.queue ?: -1).put("auto", p.region == "auto"))
-            p.copy(zoneUrl = z.url)
-        } catch (_: Throwable) {
-            p
+    private class Cand(val prefs: StreamPrefs, val zone: Zone?)
+
+    /**
+     * Zonas a tentar, na ordem: automática = todas as que responderam, da melhor (ping + fila) para a pior;
+     * fixa = só a escolhida. Só se a lista de zonas nem puder ser obtida o app usa o servidor padrão da conta.
+     */
+    private fun candidates(g: Int, p: StreamPrefs): List<Cand> {
+        if (p.region.isEmpty()) return listOf(Cand(p, null))
+        stage("region")
+        val zs = try { regions.zones() } catch (_: Throwable) { return listOf(Cand(p, null)) }
+        if (p.region != "auto") {
+            val z = zs.firstOrNull { it.id == p.region }
+                ?: throw GfnException("regions", "A região ${p.region} não está disponível para a sua conta. Escolha outra em Config.")
+            return listOf(Cand(p.copy(zoneUrl = z.url), z))
         }
+        regions.measure(zs)
+        val order = regions.ranked(zs)
+        if (order.isEmpty()) throw GfnException("regions", "Nenhuma região respondeu ao teste de ping. Verifique a sua internet.")
+        return order.map { Cand(p.copy(zoneUrl = it.url), it) }
     }
 
     /** Lista as zonas com ping e fila (tela de configurações). */

@@ -158,11 +158,13 @@ class GfnRegions(private val auth: GfnAuth) {
     private fun score(z: Zone): Double =
         z.pingMs + minOf(z.queue ?: 0, QUEUE_CAP) * QUEUE_MS_PER_POSITION
 
-    /** Menor "ping + peso da fila" entre as zonas que responderam. */
-    fun pick(zs: List<Zone>): Zone? {
+    /** Zonas que responderam, da melhor para a pior ("ping + peso da fila"); as de ping alto ficam por último. */
+    fun ranked(zs: List<Zone>): List<Zone> {
         val ok = zs.filter { it.pingMs >= 0 }
-        if (ok.isEmpty()) return null
-        val near = ok.filter { it.pingMs <= MAX_GOOD_PING_MS }.ifEmpty { ok }
-        return near.minByOrNull { score(it) }
+        val (near, far) = ok.partition { it.pingMs <= MAX_GOOD_PING_MS }
+        return near.sortedBy { score(it) } + far.sortedBy { score(it) }
     }
+
+    /** A melhor zona (menor "ping + peso da fila"). */
+    fun pick(zs: List<Zone>): Zone? = ranked(zs).firstOrNull()
 }
