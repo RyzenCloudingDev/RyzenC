@@ -108,6 +108,7 @@ class MainActivity : FlutterActivity() {
                         result.success(true)
                     } catch (e: Throwable) { result.success(false) }
                 }
+                "regions" -> async { engine.listRegions() }
                 "status" -> result.success(deviceStatus())
                 "accountsList" -> async { accounts.list() }
                 "accountLinkStart" -> async { accounts.startLink(call.argument<String>("provider") ?: "") }
@@ -120,6 +121,7 @@ class MainActivity : FlutterActivity() {
                         call.argument<Int>("width") ?: 1920, call.argument<Int>("height") ?: 1080,
                         call.argument<Int>("fps") ?: 60, call.argument<Int>("maxKbps") ?: 30000,
                         call.argument<String>("codec") ?: "H264", call.argument<String>("language") ?: "en_US",
+                        call.argument<String>("region") ?: "auto",
                     )
                     sens = (call.argument<Double>("sens") ?: 1.0).toFloat()
                     resetInput()
