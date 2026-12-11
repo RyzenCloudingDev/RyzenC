@@ -9,6 +9,45 @@ class Catalog {
 
   static final _steam = RegExp(r'/app/(\d+)');
 
+  static const _pt = {
+    'action': 'Ação',
+    'adventure': 'Aventura',
+    'rpg': 'RPG',
+    'role playing': 'RPG',
+    'role-playing': 'RPG',
+    'first-person shooter': 'FPS',
+    'fps': 'FPS',
+    'shooter': 'Tiro',
+    'third-person shooter': 'Tiro',
+    'battle royale': 'Battle Royale',
+    'sports': 'Esportes',
+    'racing': 'Corrida',
+    'simulation': 'Simulação',
+    'strategy': 'Estratégia',
+    'puzzle': 'Quebra-cabeça',
+    'fighting': 'Luta',
+    'platformer': 'Plataforma',
+    'survival': 'Sobrevivência',
+    'horror': 'Terror',
+    'casual': 'Casual',
+    'indie': 'Indie',
+    'massively multiplayer': 'MMO',
+    'mmo': 'MMO',
+    'open world': 'Mundo aberto',
+    'family': 'Família',
+    'free to play': 'Gratuito',
+  };
+
+  /// Escolhe a etiqueta de gênero: o primeiro gênero que sabemos traduzir; senão, o primeiro.
+  static String _genre(dynamic raw) {
+    if (raw is! List || raw.isEmpty) return '';
+    for (final g in raw) {
+      final t = _pt[g.toString().trim().toLowerCase()];
+      if (t != null) return t;
+    }
+    return raw.first.toString().trim();
+  }
+
   static Future<List<CloudItem>> fetch() async {
     final c = HttpClient()..connectionTimeout = const Duration(seconds: 15);
     try {
@@ -28,7 +67,7 @@ class Catalog {
         final cover = steamId == null
             ? ''
             : 'https://cdn.cloudflare.steamstatic.com/steam/apps/$steamId/library_600x900_2x.jpg';
-        out[id] = CloudItem(title, cover, id);
+        out[id] = CloudItem(title, cover, id, _genre(e['genres']));
       }
       final list = out.values.toList()
         ..sort((a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()));
@@ -39,14 +78,14 @@ class Catalog {
   }
 
   static String encode(List<CloudItem> l) =>
-      jsonEncode([for (final g in l) {'t': g.title, 'c': g.cover, 'i': g.appId}]);
+      jsonEncode([for (final g in l) {'t': g.title, 'c': g.cover, 'i': g.appId, 'g': g.genre}]);
 
   static List<CloudItem> decode(String? s) {
     if (s == null || s.isEmpty) return const [];
     try {
       return [
         for (final e in jsonDecode(s) as List)
-          if (e is Map && e['i'] != null) CloudItem(e['t'].toString(), e['c'].toString(), e['i'].toString())
+          if (e is Map && e['i'] != null) CloudItem(e['t'].toString(), e['c'].toString(), e['i'].toString(), (e['g'] ?? '').toString())
       ];
     } catch (_) {
       return const [];
