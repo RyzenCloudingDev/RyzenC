@@ -4,6 +4,7 @@
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
 
     <application
         android:label="Ryzen"
@@ -20,7 +21,7 @@
             android:resizeableActivity="true"
             android:hardwareAccelerated="true"
             android:windowSoftInputMode="adjustResize"
-            android:screenOrientation="portrait">
+            android:screenOrientation="sensorLandscape">
             <meta-data android:name="io.flutter.embedding.android.NormalTheme" android:resource="@style/RyzenNormalTheme" />
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
