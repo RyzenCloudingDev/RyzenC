@@ -211,7 +211,9 @@ class _HomeTabState extends State<HomeTab> {
                   child: Align(
                     alignment: Alignment.centerLeft,
                     child: Text(
-                      s.catalogLoading ? 'Carregando jogos…' : 'Os jogos aparecem aqui assim que o catálogo carregar.',
+                      s.catalogLoading && s.all.isEmpty
+                          ? 'Carregando jogos…'
+                          : 'Nenhum favorito ainda. Na Loja, segure um jogo para favoritar.',
                       style: TextStyle(color: kInkSoft, fontSize: ft(20, k)),
                     ),
                   ),
@@ -320,7 +322,7 @@ class _HomeTabState extends State<HomeTab> {
               height: d(218),
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(d(14)),
-                child: Cover(item, radius: 0, alignment: const Alignment(0, -0.2)),
+                child: Cover(item, radius: 0, wide: true, alignment: const Alignment(0, -0.2)),
               ),
             ),
             // coluna da direita
