@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import '../models.dart';
+import '../data/catalog.dart';
 
 /// Nome da marca mostrado no topo da tela inicial.
 const String kBrand = 'RYZEN';
@@ -204,37 +205,56 @@ class Cover extends StatelessWidget {
     final urls = item.coverUrls(wide: wide);
     return ClipRRect(
       borderRadius: BorderRadius.circular(radius),
-      child: urls.isEmpty
-          ? _last(context)
-          : _NetCover(urls: urls, fit: fit, alignment: alignment, fallback: _last),
+      child: _NetCover(item: item, urls: urls, fit: fit, alignment: alignment, fallback: _last),
     );
   }
 }
 
 /// Imagem da rede que tenta cada endereço da lista, na ordem, até um carregar.
+/// Se todos falharem, busca a capa oficial na Steam (uma vez) e tenta com ela.
 class _NetCover extends StatefulWidget {
+  final CloudItem item;
   final List<String> urls;
   final BoxFit fit;
   final Alignment alignment;
   final Widget Function(BuildContext) fallback;
-  const _NetCover({required this.urls, required this.fit, required this.alignment, required this.fallback});
+  const _NetCover(
+      {required this.item, required this.urls, required this.fit, required this.alignment, required this.fallback});
   @override
   State<_NetCover> createState() => _NetCoverState();
 }
 
 class _NetCoverState extends State<_NetCover> {
   int _i = 0;
+  String? _extra; // capa achada na Steam
+  bool _asked = false;
 
   @override
   void didUpdateWidget(covariant _NetCover old) {
     super.didUpdateWidget(old);
-    if (old.urls.join('|') != widget.urls.join('|')) _i = 0;
+    if (old.urls.join('|') != widget.urls.join('|') || old.item.appId != widget.item.appId) {
+      _i = 0;
+      _extra = null;
+      _asked = false;
+    }
+  }
+
+  void _askSteam() {
+    if (_asked) return;
+    _asked = true;
+    Catalog.steamHeader(widget.item).then((u) {
+      if (u != null && mounted && !widget.urls.contains(u)) setState(() => _extra = u);
+    });
   }
 
   @override
   Widget build(BuildContext context) {
-    if (_i >= widget.urls.length) return widget.fallback(context);
-    final url = widget.urls[_i];
+    final urls = [...widget.urls, if (_extra != null) _extra!];
+    if (_i >= urls.length) {
+      _askSteam();
+      return widget.fallback(context);
+    }
+    final url = urls[_i];
     return Image.network(
       url,
       key: ValueKey(url),
