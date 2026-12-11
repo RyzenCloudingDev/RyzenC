@@ -54,7 +54,7 @@ class SettingsTab extends StatelessWidget {
       thumbColor: WidgetStateProperty.resolveWith(
           (st) => st.contains(WidgetState.selected) ? a : kInkSoft),
       trackColor: WidgetStateProperty.resolveWith((st) =>
-          st.contains(WidgetState.selected) ? a.withAlpha(110) : const Color(0x448793a9)),
+          st.contains(WidgetState.selected) ? a.withAlpha(110) : const Color(0x449fa4b1)),
     );
   }
 
@@ -62,9 +62,14 @@ class SettingsTab extends StatelessWidget {
   Widget build(BuildContext context) {
     final a = accentOf(context);
     final div = Divider(color: kInkSoft.withAlpha(50));
+    final mq = MediaQuery.of(context);
     return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-      child: Panel(
+      padding: EdgeInsets.fromLTRB(mq.padding.left + 24, 4, mq.padding.right + 24, 18),
+      child: Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 860),
+          child: Panel(
         radius: 28,
         padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
         child: Column(children: [
@@ -180,6 +185,8 @@ class SettingsTab extends StatelessWidget {
             sub: 'Apaga o login salvo neste aparelho',
           ),
         ]),
+      ),
+        ),
       ),
     );
   }

@@ -14,23 +14,27 @@ void openCloud(BuildContext context, AppState s, CloudItem g) {
 }
 
 void showDetails(BuildContext context, AppState s, CloudItem g) {
-  showModalBottomSheet(
+  showDialog(
     context: context,
-    isScrollControlled: true,
-    backgroundColor: Colors.transparent,
+    barrierColor: const Color(0xaa000000),
     builder: (ctx) => ListenableBuilder(
       listenable: s,
       builder: (ctx, _) {
         final a = accentOf(ctx);
         final fav = s.isFav(g);
-        return Container(
-          margin: const EdgeInsets.all(12),
-          child: Panel(
+        return Dialog(
+          backgroundColor: Colors.transparent,
+          elevation: 0,
+          insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 10),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 600),
+            child: SingleChildScrollView(
+              child: Panel(
             radius: 30,
             padding: const EdgeInsets.all(18),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                SizedBox(width: 118, height: 177, child: Cover(g, radius: 18)),
+                SizedBox(width: 100, height: 150, child: Cover(g, radius: 16)),
                 const SizedBox(width: 16),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -73,6 +77,8 @@ void showDetails(BuildContext context, AppState s, CloudItem g) {
                 ),
               ]),
             ]),
+            ),
+            ),
           ),
         );
       },

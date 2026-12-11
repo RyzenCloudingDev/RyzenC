@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../models.dart';
 import '../state.dart';
 import '../widgets/common.dart';
 import 'details.dart';
 
-/// Tela inicial. Todas as medidas foram tiradas da imagem de referência
-/// (841 px de largura) e escaladas pela largura real da tela (k = largura / 841).
+/// Tela inicial na horizontal. Todas as medidas vêm da imagem de referência (1672 x 941 px)
+/// e são escaladas pela altura real da tela (k = altura / 941). Ocupa a tela toda: a barra do
+/// topo (Shell) é desenhada por cima.
 class HomeTab extends StatefulWidget {
   final AppState state;
   const HomeTab({super.key, required this.state});
@@ -14,452 +16,380 @@ class HomeTab extends StatefulWidget {
 }
 
 class _HomeTabState extends State<HomeTab> {
-  final _page = PageController();
-  int _idx = 0;
+  final _node = FocusNode();
+  final _scroll = ScrollController();
+  int? _focus;
+
+  AppState get _s => widget.state;
 
   @override
   void dispose() {
-    _page.dispose();
+    _node.dispose();
+    _scroll.dispose();
     super.dispose();
+  }
+
+  int _focusIndex(List<CloudItem> row) {
+    if (row.isEmpty) return 0;
+    var i = _focus;
+    if (i == null) {
+      final h = _s.highlight.id;
+      i = row.indexWhere((g) => g.id == h);
+      if (i < 0) i = 0;
+    }
+    return i.clamp(0, row.length - 1);
+  }
+
+  void _move(int delta, List<CloudItem> row, double step) {
+    if (row.isEmpty) return;
+    final i = (_focusIndex(row) + delta).clamp(0, row.length - 1);
+    setState(() => _focus = i);
+    if (_scroll.hasClients) {
+      final target = (i * step - 40).clamp(0.0, _scroll.position.maxScrollExtent);
+      _scroll.animateTo(target, duration: const Duration(milliseconds: 180), curve: Curves.easeOut);
+    }
+  }
+
+  KeyEventResult _key(FocusNode n, KeyEvent e, List<CloudItem> row, double step) {
+    if (e is! KeyDownEvent) return KeyEventResult.ignored;
+    final k = e.logicalKey;
+    if (k == LogicalKeyboardKey.arrowRight) {
+      _move(1, row, step);
+    } else if (k == LogicalKeyboardKey.arrowLeft) {
+      _move(-1, row, step);
+    } else if (k == LogicalKeyboardKey.enter ||
+        k == LogicalKeyboardKey.select ||
+        k == LogicalKeyboardKey.gameButtonA) {
+      if (row.isNotEmpty) openCloud(context, _s, row[_focusIndex(row)]);
+    } else if (k == LogicalKeyboardKey.gameButtonX) {
+      _s.setTab(2);
+    } else if (k == LogicalKeyboardKey.gameButtonY) {
+      if (row.isNotEmpty) _s.toggleFav(row[_focusIndex(row)]);
+    } else {
+      return KeyEventResult.ignored;
+    }
+    return KeyEventResult.handled;
   }
 
   @override
   Widget build(BuildContext context) {
-    final s = widget.state;
+    final s = _s;
     final mq = MediaQuery.of(context);
-    final k = mq.size.width / 841.0;
+    final k = mq.size.height / 941.0;
     double d(double px) => px * k;
-    final top0 = mq.padding.top + d(24); // topo do logo (abaixo da barra de status)
-    final heroH = top0 + d(700);
-    final CloudItem item = s.highlight;
-    final desc = item.title == 'Fortnite'
-        ? 'Jogue de graça e viva grandes batalhas.'
-        : item.summary;
+    final padL = mq.padding.left;
+    final padR = mq.padding.right;
+    final width = mq.size.width;
 
-    return SingleChildScrollView(
-      physics: const BouncingScrollPhysics(),
-      padding: EdgeInsets.only(bottom: d(24)),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        SizedBox(
-          height: heroH,
-          child: Stack(clipBehavior: Clip.none, children: [
-            // personagem
-            Positioned(
-              right: 0, top: 0, width: d(620), height: heroH + d(60),
-              child: const _HeroArt(),
+    final row = s.homeRow;
+    final fi = _focusIndex(row);
+    final item = s.highlight;
+    final free = item.title.toLowerCase().contains('fortnite');
+    final desc = free ? 'Jogue de graça e viva grandes batalhas.' : item.summary;
+
+    final cardW = d(652);
+    final cardLeft = width - padR - d(42) - cardW;
+    final heroRight = padL + d(470);
+    final ctrlW = d(554);
+    final ctrlCenter = (heroRight + cardLeft) / 2;
+    final step = d(203 + 22);
+
+    return Focus(
+      focusNode: _node,
+      autofocus: true,
+      onKeyEvent: (n, e) => _key(n, e, row, step),
+      child: Stack(clipBehavior: Clip.none, children: [
+        // controle (fundo)
+        Positioned(
+          left: ctrlCenter - ctrlW / 2,
+          top: d(94),
+          width: ctrlW,
+          height: d(400),
+          child: IgnorePointer(
+            child: Image.asset(
+              'assets/img/controller.png',
+              fit: BoxFit.fill,
+              filterQuality: FilterQuality.medium,
+              errorBuilder: (_, __, ___) => const SizedBox(),
             ),
-            // logo + nome
-            Positioned(left: d(52), top: top0, child: RyzenLogo(size: d(54))),
-            Positioned(
-              left: d(137), top: top0 + d(5),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                for (final t in const [kBrand])
-                  Text(t,
-                      style: TextStyle(
-                          color: kInk,
-                          fontSize: d(26),
-                          height: 1.08,
-                          letterSpacing: d(5),
-                          fontWeight: FontWeight.w300)),
+          ),
+        ),
+        // título "RYZEN CLOUD"
+        Positioned(
+          left: padL + d(56),
+          top: d(180),
+          width: d(316),
+          height: d(140),
+          child: IgnorePointer(
+            child: Image.asset(
+              'assets/img/title.png',
+              fit: BoxFit.fill,
+              filterQuality: FilterQuality.medium,
+              errorBuilder: (_, __, ___) => Text('RYZEN CLOUD',
+                  style: TextStyle(
+                      color: kInk, fontSize: d(70), fontWeight: FontWeight.w900, fontStyle: FontStyle.italic)),
+            ),
+          ),
+        ),
+        // subtítulo
+        Positioned(
+          left: padL + d(61),
+          top: d(333),
+          child: Text('Seus jogos favoritos, onde você estiver.',
+              style: TextStyle(color: const Color(0xffa9adb9), fontSize: ft(23, k))),
+        ),
+        // Jogar agora
+        Positioned(
+          left: padL + d(56),
+          top: d(386),
+          width: d(339),
+          height: d(64),
+          child: GestureDetector(
+            onTap: () => openCloud(context, s, s.quickPlay),
+            child: Container(
+              padding: EdgeInsets.symmetric(horizontal: d(30)),
+              decoration: BoxDecoration(
+                color: const Color(0xcc11131a),
+                borderRadius: BorderRadius.circular(d(32)),
+                border: Border.all(color: const Color(0xff262a37), width: 1),
+                boxShadow: const [BoxShadow(color: Color(0x66000000), blurRadius: 16, offset: Offset(0, 6))],
+              ),
+              child: Row(children: [
+                Icon(Icons.play_arrow_rounded, color: Colors.white, size: ic(38, k)),
+                SizedBox(width: d(16)),
+                Expanded(
+                  child: Text('Jogar agora · Nuvem',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: Colors.white, fontSize: ft(22, k), fontWeight: FontWeight.w500)),
+                ),
+                Icon(Icons.chevron_right_rounded, color: const Color(0xffb4b8c4), size: ic(30, k)),
               ]),
             ),
-            // busca
-            Positioned(
-              right: d(43), top: top0 - d(15),
-              child: _RoundBtn(size: d(80), icon: Icons.search, onTap: () => s.setTab(1)),
-            ),
-            // textos + botão (2 páginas)
-            Positioned(
-              left: 0, right: 0, top: top0 + d(183), height: d(470),
-              child: PageView(
-                controller: _page,
-                onPageChanged: (i) => setState(() => _idx = i),
-                children: [
-                  _HeroPage(
-                    k: k,
-                    caption: 'JOGOS · NUVEM · DIVERSÃO',
-                    sub: 'Sua próxima aventura começa aqui.',
-                    cta: 'Explorar Jogos',
-                    ctaIcon: Icons.arrow_forward,
-                    onCta: () => s.setTab(1),
-                  ),
-                  _HeroPage(
-                    k: k,
-                    caption: 'JOGUE · EXPLORE · EVOLUA',
-                    line2: 'CLOUD',
-                    sub: 'Seus jogos favoritos, onde você estiver.',
-                    cta: 'Jogar agora',
-                    ctaIcon: Icons.play_arrow_rounded,
-                    onCta: () => openCloud(context, s, s.quickPlay),
-                  ),
-                ],
-              ),
-            ),
-            // pontos
-            Positioned(
-              left: 0, right: 0, top: top0 + d(676),
-              child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                for (var i = 0; i < 2; i++)
-                  AnimatedContainer(
-                    duration: const Duration(milliseconds: 250),
-                    margin: EdgeInsets.symmetric(horizontal: d(6)),
-                    width: i == _idx ? d(24) : d(12),
-                    height: d(12),
-                    decoration: BoxDecoration(
-                      color: i == _idx ? kGold : kGold.withAlpha(70),
-                      borderRadius: BorderRadius.circular(d(6)),
-                    ),
-                  ),
+          ),
+        ),
+        // Destaque da Semana
+        Positioned(
+          right: padR + d(42),
+          top: d(168),
+          width: cardW,
+          height: d(294),
+          child: _featureCard(context, k, item, desc, free),
+        ),
+        // título da linha
+        Positioned(
+          left: padL + d(58),
+          right: padR + d(52),
+          top: d(497),
+          height: d(46),
+          child: Row(children: [
+            Icon(Icons.star_rounded, color: kStar, size: ic(34, k)),
+            SizedBox(width: d(14)),
+            Text(s.homeRowTitle,
+                style: TextStyle(color: kInk, fontSize: ft(27, k), fontWeight: FontWeight.w800)),
+            const Spacer(),
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => s.favorites.isNotEmpty ? s.showAllFavorites() : s.setTab(2),
+              child: Row(children: [
+                Text('Ver mais', style: TextStyle(color: const Color(0xff9e9ba3), fontSize: ft(19, k))),
+                SizedBox(width: d(10)),
+                Icon(Icons.chevron_right_rounded, color: const Color(0xff9e9ba3), size: ic(26, k)),
               ]),
             ),
           ]),
         ),
-        SizedBox(height: d(48)),
-        // ---------- destaque da semana ----------
-        Padding(
-          padding: EdgeInsets.only(left: d(47), right: d(43)),
-          child: SizedBox(
-            height: d(40),
-            child: Row(children: [
-              Icon(Icons.star_rounded, color: kGold, size: d(40)),
-              SizedBox(width: d(18)),
-              Expanded(
-                child: Text('Destaque da Semana',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(color: kInk, fontSize: d(32), fontWeight: FontWeight.w600)),
-              ),
-              GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: () => s.setTab(1),
-                child: Row(children: [
-                  Text('Ver mais',
-                      style: TextStyle(color: kInkSoft, fontSize: d(22))),
-                  SizedBox(width: d(10)),
-                  Icon(Icons.arrow_forward, color: kInkSoft, size: d(26)),
-                ]),
-              ),
-            ]),
-          ),
-        ),
-        SizedBox(height: d(30)),
-        Padding(
-          padding: EdgeInsets.only(left: d(45), right: d(44)),
-          child: GestureDetector(
-            onTap: () => showDetails(context, s, item),
-            child: Container(
-              height: d(301),
-              decoration: BoxDecoration(
-                color: kPanel,
-                borderRadius: BorderRadius.circular(d(44)),
-                border: Border.all(color: const Color(0xff7185ae).withAlpha(85), width: 1.2),
-                boxShadow: const [
-                  BoxShadow(color: Color(0x66000000), blurRadius: 22, offset: Offset(0, 9)),
-                ],
-              ),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(d(43)),
-                child: Row(children: [
-                  SizedBox(width: d(350), height: d(301), child: const _FortniteArt()),
-                  Expanded(
-                    child: Container(
-                      height: d(301),
-                      decoration: const BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                          colors: [Color(0xff20283a), Color(0xff111722)],
-                        ),
-                      ),
-                      padding: EdgeInsets.fromLTRB(d(32), d(36), d(28), d(30)),
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text(item.title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                                color: kInk, fontSize: d(38), fontWeight: FontWeight.w600)),
-                        SizedBox(height: d(10)),
-                        Text(desc,
-                            maxLines: 3,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(color: kInkSoft, fontSize: d(25), height: 1.3)),
-                        const Spacer(),
-                        Align(
-                          alignment: Alignment.centerRight,
-                          child: GestureDetector(
-                            onTap: () => openCloud(context, s, item),
-                            child: Container(
-                              width: d(186),
-                              height: d(70),
-                              decoration: BoxDecoration(
-                                color: kGold.withAlpha(28),
-                                borderRadius: BorderRadius.circular(d(35)),
-                                border: Border.all(color: kGold, width: 2),
-                              ),
-                              child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                                Icon(Icons.play_arrow_rounded, color: kGold, size: d(36)),
-                                SizedBox(width: d(8)),
-                                Text(item.isApp ? 'Abrir' : 'Jogar',
-                                    style: TextStyle(
-                                        color: kInk, fontSize: d(25), fontWeight: FontWeight.w600)),
-                              ]),
+        // linha de jogos
+        Positioned(
+          left: 0,
+          right: 0,
+          top: d(543),
+          height: d(246),
+          child: row.isEmpty
+              ? Padding(
+                  padding: EdgeInsets.only(left: padL + d(58)),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      s.catalogLoading ? 'Carregando jogos…' : 'Os jogos aparecem aqui assim que o catálogo carregar.',
+                      style: TextStyle(color: kInkSoft, fontSize: ft(20, k)),
+                    ),
+                  ),
+                )
+              : ListView.builder(
+                  controller: _scroll,
+                  scrollDirection: Axis.horizontal,
+                  clipBehavior: Clip.none,
+                  padding: EdgeInsets.only(left: padL + d(55), right: d(40)),
+                  itemCount: row.length,
+                  itemBuilder: (_, i) {
+                    final on = i == fi;
+                    return Padding(
+                      padding: EdgeInsets.only(right: d(22)),
+                      child: SizedBox(
+                        width: d(203) + (on ? d(12) : 0),
+                        child: Center(
+                          child: SizedBox(
+                            height: d(235) + (on ? d(8) : 0),
+                            child: PosterCard(
+                              item: row[i],
+                              k: k,
+                              focused: on,
+                              showPlay: i == 0,
+                              onTap: () {
+                                setState(() => _focus = i);
+                                showDetails(context, s, row[i]);
+                              },
+                              onLongPress: () => s.toggleFav(row[i]),
                             ),
                           ),
                         ),
-                      ]),
-                    ),
-                  ),
-                ]),
-              ),
-            ),
-          ),
+                      ),
+                    );
+                  },
+                ),
+        ),
+        // dicas do controle
+        Positioned(
+          left: padL + d(52),
+          top: d(835),
+          child: Row(children: [
+            HintPill(
+                glyph: 'A',
+                label: 'JOGAR',
+                k: k,
+                onTap: () {
+                  if (row.isNotEmpty) openCloud(context, s, row[fi]);
+                }),
+            SizedBox(width: d(24)),
+            HintPill(glyph: 'X', label: 'BUSCAR', k: k, onTap: () => s.setTab(2)),
+            SizedBox(width: d(21)),
+            HintPill(glyph: 'B', label: 'VOLTAR', k: k, onTap: () => setState(() => _focus = null)),
+            SizedBox(width: d(20)),
+            HintPill(
+                glyph: 'Y',
+                label: 'OPÇÕES',
+                k: k,
+                onTap: () {
+                  if (row.isNotEmpty) s.toggleFav(row[fi]);
+                }),
+          ]),
         ),
       ]),
     );
   }
-}
 
-// ======================================================================
-// Personagem (substitui a menina da referência), com as bordas esmaecidas
-// ======================================================================
-class _HeroArt extends StatelessWidget {
-  const _HeroArt();
-
-  @override
-  Widget build(BuildContext context) {
-    return IgnorePointer(
-      child: ShaderMask(
-        blendMode: BlendMode.dstIn,
-        shaderCallback: (r) => const LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [Color(0x00ffffff), Colors.white, Colors.white, Color(0x00ffffff)],
-          stops: [0.0, 0.10, 0.60, 0.95],
-        ).createShader(r),
-        child: ShaderMask(
-          blendMode: BlendMode.dstIn,
-          shaderCallback: (r) => const LinearGradient(
-            begin: Alignment.centerLeft,
-            end: Alignment.centerRight,
-            colors: [Color(0x00ffffff), Colors.white],
-            stops: [0.02, 0.48],
-          ).createShader(r),
-          child: Image.asset(
-            'assets/img/hero.png',
-            fit: BoxFit.cover,
-            alignment: const Alignment(-0.35, -1.0),
-            errorBuilder: (_, __, ___) => const SizedBox(),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _RoundBtn extends StatelessWidget {
-  final double size;
-  final IconData icon;
-  final VoidCallback onTap;
-  const _RoundBtn({required this.size, required this.icon, required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        width: size,
-        height: size,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: kGold.withAlpha(30),
-          border: Border.all(color: kGold.withAlpha(90), width: 1.2),
-        ),
-        child: Icon(icon, color: kInk, size: size * 0.48),
-      ),
-    );
-  }
-}
-
-// ======================================================================
-// Uma página do carrossel do topo (legenda, título, subtítulo e botão)
-// ======================================================================
-class _HeroPage extends StatelessWidget {
-  final double k;
-  final String caption;
-  final String? line2;
-  final String sub;
-  final String cta;
-  final IconData ctaIcon;
-  final VoidCallback onCta;
-  const _HeroPage({
-    required this.k,
-    required this.caption,
-    this.line2,
-    required this.sub,
-    required this.cta,
-    required this.ctaIcon,
-    required this.onCta,
-  });
-
-  @override
-  Widget build(BuildContext context) {
+  Widget _featureCard(BuildContext context, double k, CloudItem item, String desc, bool free) {
     double d(double px) => px * k;
-    final title = TextStyle(
-      fontSize: d(78),
-      height: 1.0,
-      letterSpacing: d(-1),
-      fontWeight: FontWeight.w900,
-    );
-    return Padding(
-      padding: EdgeInsets.only(left: d(52)),
-      child: Align(
-        alignment: Alignment.topLeft,
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(caption,
-              style: TextStyle(
-                  color: const Color(0xff83cfff),
-                  fontSize: d(18),
-                  letterSpacing: d(4.2),
-                  fontWeight: FontWeight.w500)),
-          SizedBox(height: d(16)),
-          Text(kBrand, style: title.copyWith(color: kInk)),
-          if (line2 != null)
-          ShaderMask(
-            blendMode: BlendMode.srcIn,
-            shaderCallback: (r) => const LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [kGoldLight, kGold, kGoldDark],
-            ).createShader(r),
-            child: Text(line2!, style: title.copyWith(color: Colors.white)),
-          ),
-          SizedBox(height: d(22)),
-          ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: d(380)),
-            child: Text(sub,
-                style: TextStyle(
-                    color: const Color(0xffc0c9da), fontSize: d(29), height: 1.3)),
-          ),
-          SizedBox(height: d(38)),
-          GestureDetector(
-            onTap: onCta,
-            child: Container(
-              width: d(342),
-              height: d(100),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(d(50)),
-                gradient: const LinearGradient(
-                  begin: Alignment.centerLeft,
-                  end: Alignment.centerRight,
-                  colors: [kGoldLight, kGold, kGoldDark],
+    final s = _s;
+    return GestureDetector(
+      onTap: () => showDetails(context, s, item),
+      child: Container(
+        decoration: BoxDecoration(
+          color: const Color(0xe60f1014),
+          borderRadius: BorderRadius.circular(d(28)),
+          border: Border.all(color: const Color(0xff202130), width: 1),
+          boxShadow: [
+            const BoxShadow(color: Color(0x88000000), blurRadius: 24, offset: Offset(0, 10)),
+            BoxShadow(color: kGold.withAlpha(34), blurRadius: d(26), offset: Offset(0, d(6))),
+          ],
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(d(28)),
+          child: Stack(children: [
+            // cabeçalho
+            Positioned(
+              left: d(27),
+              top: d(15),
+              child: Row(children: [
+                Container(
+                  width: d(6) < 2.5 ? 2.5 : d(6),
+                  height: d(28),
+                  decoration: BoxDecoration(color: const Color(0xff56bbf0), borderRadius: BorderRadius.circular(3)),
                 ),
-                border: Border.all(color: kGoldLight.withAlpha(150), width: 1.2),
-                boxShadow: [
-                  BoxShadow(color: kGold.withAlpha(90), blurRadius: 22, offset: const Offset(0, 8)),
-                ],
-              ),
-              child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                Text(cta,
-                    style: TextStyle(
-                        color: kOnGold, fontSize: d(27), fontWeight: FontWeight.w700)),
-                SizedBox(width: d(14)),
-                Icon(ctaIcon, color: kOnGold, size: d(36)),
+                SizedBox(width: d(18)),
+                Text('Destaque da Semana',
+                    style: TextStyle(color: Colors.white, fontSize: ft(24, k), fontWeight: FontWeight.w800)),
               ]),
             ),
-          ),
-        ]),
+            // arte
+            Positioned(
+              left: d(20),
+              top: d(58),
+              width: d(364),
+              height: d(218),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(d(14)),
+                child: Cover(item, radius: 0, alignment: const Alignment(0, -0.2)),
+              ),
+            ),
+            // coluna da direita
+            Positioned(
+              left: d(408),
+              top: d(62),
+              child: Container(
+                height: d(37),
+                padding: EdgeInsets.symmetric(horizontal: d(16)),
+                alignment: Alignment.center,
+                decoration: BoxDecoration(color: const Color(0xff1e274c), borderRadius: BorderRadius.circular(d(14))),
+                child: Text(free ? 'Gratuito' : 'GeForce NOW',
+                    style: TextStyle(color: const Color(0xff5fb6f5), fontSize: ft(19, k), fontWeight: FontWeight.w600)),
+              ),
+            ),
+            Positioned(
+              left: d(408),
+              top: d(108),
+              right: d(14),
+              child: Text(item.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: Colors.white, fontSize: ft(32, k), fontWeight: FontWeight.w800)),
+            ),
+            Positioned(
+              left: d(408),
+              top: d(160),
+              width: d(144),
+              height: d(48),
+              child: GestureDetector(
+                onTap: () => openCloud(context, s, item),
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: const Color(0xff1a1c25),
+                    borderRadius: BorderRadius.circular(d(24)),
+                    border: Border.all(color: const Color(0xff2b2e3b), width: 1),
+                  ),
+                  child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                    Icon(Icons.play_arrow_rounded, color: Colors.white, size: ic(28, k)),
+                    SizedBox(width: d(10)),
+                    Text('Jogar', style: TextStyle(color: Colors.white, fontSize: ft(21, k), fontWeight: FontWeight.w500)),
+                  ]),
+                ),
+              ),
+            ),
+            Positioned(
+              left: d(408),
+              top: d(232),
+              right: d(14),
+              child: Text(desc,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: const Color(0xffa3a6b0), fontSize: ft(20, k), height: 1.25)),
+            ),
+            // linha azul na borda de baixo
+            Positioned(
+              left: d(60),
+              right: d(60),
+              bottom: 0,
+              height: 1.5,
+              child: const DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(colors: [Color(0x0056bbf0), Color(0xcc56bbf0), Color(0x0056bbf0)]),
+                ),
+              ),
+            ),
+          ]),
+        ),
       ),
     );
   }
-}
-
-// ======================================================================
-// Arte do cartão do Fortnite (desenhada no app, nas cores da paleta)
-// ======================================================================
-class _FortniteArt extends StatelessWidget {
-  const _FortniteArt();
-
-  @override
-  Widget build(BuildContext context) {
-    return CustomPaint(painter: _FortnitePainter(), child: const SizedBox.expand());
-  }
-}
-
-class _FortnitePainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size s) {
-    final w = s.width;
-    final h = s.height;
-    final rect = Offset.zero & s;
-    // céu
-    canvas.drawRect(
-      rect,
-      Paint()
-        ..shader = const LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [kGoldLight, kGold, kGoldDark],
-        ).createShader(rect),
-    );
-    // brilho suave
-    canvas.drawRect(
-      rect,
-      Paint()
-        ..shader = RadialGradient(
-          center: const Alignment(-0.3, -0.5),
-          radius: 0.9,
-          colors: [Colors.white.withAlpha(70), Colors.white.withAlpha(0)],
-        ).createShader(rect),
-    );
-    // torres ao longe (ficam atrás das colinas)
-    final tower = Paint()..color = const Color(0xff172139);
-    void castle(double cx, double tw, double top) {
-      canvas.drawRect(Rect.fromLTWH(cx - tw / 2, h * top, tw, h * 0.2), tower);
-      final roof = Path()
-        ..moveTo(cx - tw * 0.7, h * top)
-        ..lineTo(cx, h * top - h * 0.06)
-        ..lineTo(cx + tw * 0.7, h * top)
-        ..close();
-      canvas.drawPath(roof, tower);
-    }
-
-    castle(w * 0.78, w * 0.03, 0.69);
-    castle(w * 0.84, w * 0.022, 0.72);
-    castle(w * 0.90, w * 0.026, 0.73);
-    // colinas
-    final hills = Path()
-      ..moveTo(0, h * 0.86)
-      ..quadraticBezierTo(w * 0.12, h * 0.74, w * 0.28, h * 0.82)
-      ..quadraticBezierTo(w * 0.45, h * 0.90, w * 0.62, h * 0.80)
-      ..quadraticBezierTo(w * 0.80, h * 0.70, w, h * 0.82)
-      ..lineTo(w, h)
-      ..lineTo(0, h)
-      ..close();
-    canvas.drawPath(hills, Paint()..color = const Color(0xff101827));
-    // letra F
-    final fx = w * 0.405;
-    final fy = h * 0.29;
-    final fw = w * 0.19;
-    final fh = h * 0.5;
-    final stem = fw * 0.42;
-    final bar = fh * 0.26;
-    final mid = fh * 0.44;
-    final f = Path()
-      ..moveTo(fx, fy)
-      ..lineTo(fx + fw, fy)
-      ..lineTo(fx + fw, fy + bar)
-      ..lineTo(fx + stem, fy + bar)
-      ..lineTo(fx + stem, fy + mid)
-      ..lineTo(fx + fw * 0.82, fy + mid)
-      ..lineTo(fx + fw * 0.82, fy + mid + bar * 0.85)
-      ..lineTo(fx + stem, fy + mid + bar * 0.85)
-      ..lineTo(fx + stem, fy + fh)
-      ..lineTo(fx, fy + fh)
-      ..close();
-    canvas.drawPath(f.shift(const Offset(3, 4)), Paint()..color = const Color(0x55000000));
-    canvas.drawPath(f, Paint()..color = const Color(0xfffff6e0));
-  }
-
-  @override
-  bool shouldRepaint(_FortnitePainter old) => false;
 }
