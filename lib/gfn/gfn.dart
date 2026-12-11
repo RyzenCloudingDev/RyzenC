@@ -53,6 +53,9 @@ class Gfn {
       (await _ch.invokeMethod<bool>('openUrl', {'url': url})) == true;
   static Future<void> logout() => _ch.invokeMethod('logout');
 
+  /// Zonas de servidor da conta com ping (ms) e fila; -1 = sem dado. `best` é a escolha automática.
+  static Future<Map<String, dynamic>> regions() => _json('regions');
+
   /// Bateria, rede e bluetooth do aparelho (barra do topo).
   static Future<Map<String, dynamic>> deviceStatus() => _json('status');
 
